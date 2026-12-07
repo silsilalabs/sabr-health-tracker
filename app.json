@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Sabr Health Tracker",
-    "slug": "med-tracker",
+    "slug": "sabr-health-tracker",
     "scheme": "medtracker",
     "version": "0.22.0",
     "orientation": "portrait",
@@ -67,8 +67,8 @@
         "react-native-android-widget",
         {
           "fonts": [
-            "./node_modules/@expo-google-fonts/nunito/700Bold/Nunito_700Bold.ttf",
-            "./node_modules/@expo-google-fonts/nunito/800ExtraBold/Nunito_800ExtraBold.ttf"
+            "./node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf",
+            "./node_modules/@expo-google-fonts/inter/800ExtraBold/Inter_800ExtraBold.ttf"
           ],
           "widgets": [
             {

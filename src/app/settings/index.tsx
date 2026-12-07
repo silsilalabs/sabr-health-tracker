@@ -79,7 +79,7 @@ export default function SettingsScreen() {
             ))}
           </Card>
           <Text style={[st.hint, { textAlign: 'center', marginTop: 8 }]}>
-            Sabr {Application.nativeApplicationVersion ?? ''} ({Application.nativeBuildVersion ?? ''})
+            Sabr Health Tracker {Application.nativeApplicationVersion ?? ''} ({Application.nativeBuildVersion ?? ''})
           </Text>
         </>
       )}
@@ -92,10 +92,11 @@ const useStyles = makeStyles((c) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    minHeight: 48,
     backgroundColor: c.card,
     borderRadius: radius.input,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: c.controlBorder,
     paddingHorizontal: 14,
     marginBottom: 14,
   },

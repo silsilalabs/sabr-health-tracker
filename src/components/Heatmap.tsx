@@ -87,9 +87,10 @@ export function MonthHeatmap({ byDate, frozen, today }: { byDate: Map<DateKey, D
             const future = diffDays(today, date) > 0;
             const bg = inMonth ? cellColor(c, byDate.get(date), future, frozen.has(date)) : 'transparent';
             const filled = bg !== c.sunken && bg !== 'transparent';
+            const fg = !filled ? c.muted : bg === c.primary ? c.onPrimary : bg === c.ice ? c.onStatus : c.text;
             return (
               <View key={date} style={[s.monthCell, { backgroundColor: bg }, date === today && s.todayCell]}>
-                {inMonth ? <Text style={[s.monthNum, { color: filled ? '#fff' : c.muted }]}>{parseDateKey(date).d}</Text> : null}
+                {inMonth ? <Text style={[s.monthNum, { color: fg }]}>{parseDateKey(date).d}</Text> : null}
               </View>
             );
           })}
@@ -128,7 +129,7 @@ const useStyles = makeStyles((c) => ({
   monthRow: { flexDirection: 'row', justifyContent: 'space-between' },
   dayLetter: { width: '13%', textAlign: 'center', fontSize: 11, fontWeight: '800', color: c.muted },
   monthCell: { width: '13%', aspectRatio: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  monthNum: { fontSize: 12, fontWeight: '800' },
+  monthNum: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendBox: { width: 12, height: 12, borderRadius: 4 },

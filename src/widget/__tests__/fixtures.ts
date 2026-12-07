@@ -9,7 +9,7 @@ const med = (id: string, name: string, times: string[], look: Partial<Medication
   strength: '500 mg',
   amount: 1,
   form: 'pill',
-  color: '#6A4DF4',
+  color: '#07564D',
   schedule: { pattern: { kind: 'daily' }, times, startDate: '2026-11-01' },
   stock: null,
   refillAt: null,

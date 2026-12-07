@@ -136,9 +136,9 @@ export interface Surface {
 
 export function surface(dark: boolean): Surface {
   return dark
-    ? { bg: '#211B24', text: '#F7EFF8', muted: '#BFB3C2', faint: '#4E4E5A', primary: '#80D9C5', onPrimary: '#062D27', good: '#3DD9A0', line: '#3B303D' }
-    : { bg: '#FFFFFF', text: '#251C28', muted: '#5D5261', faint: '#B9B7CC', primary: '#07564D', onPrimary: '#FDF8F0', good: '#16B582', line: '#EEEDF5' };
+    ? { bg: '#211B24', text: '#F7EFF8', muted: '#BFB3C2', faint: '#4E4E5A', primary: '#80D9C5', onPrimary: '#062D27', good: '#A9E0B9', line: '#3B303D' }
+    : { bg: '#FFFFFF', text: '#251C28', muted: '#5D5261', faint: '#B9B7CC', primary: '#07564D', onPrimary: '#FDF8F0', good: '#1B623D', line: '#DED6DF' };
 }
 
-export const BOLD = 'Nunito_800ExtraBold';
-export const REG = 'Nunito_700Bold';
+export const BOLD = 'Inter_800ExtraBold';
+export const REG = 'Inter_700Bold';

@@ -21,6 +21,18 @@ for (const [, name, url] of shots) {
   }
 }
 
+const css = readFileSync(join(publicDir, 'styles.css'), 'utf8');
+const fonts = [...css.matchAll(/url\('(\/fonts\/[^']+)'\)/g)].map(([, url]) => url);
+if (!fonts.length || !fonts.every((url) => existsSync(join(publicDir, url.slice(1))))) {
+  throw new Error('Missing bundled Inter font asset referenced in styles.css');
+}
+if (!html.includes('href="https://sabr.silsilalabs.com/"')) {
+  throw new Error('Expected canonical URL https://sabr.silsilalabs.com/ in index.html');
+}
+if (/sabr-med-tracker|sabr\.danishali\.dev|nunito/i.test(html + css)) {
+  throw new Error('Found legacy sabr-med-tracker, sabr.danishali.dev, or Nunito reference in website assets');
+}
+
 rmSync(dist, { recursive: true, force: true });
 cpSync(publicDir, dist, { recursive: true });
 console.log(`Built dist/ with ${shots.length} native Sabr screenshots from v${version}`);

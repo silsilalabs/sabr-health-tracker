@@ -241,7 +241,7 @@ export function DoseRow({
           {partial ? (
             <Ionicons name="pie-chart-outline" size={21} color={c.warn} />
           ) : taken ? (
-            <Ionicons name="checkmark" size={24} color="#fff" />
+            <Ionicons name="checkmark" size={24} color={c.onStatus} />
           ) : skipped ? (
             <Ionicons name="remove" size={22} color={c.muted} />
           ) : missed ? (

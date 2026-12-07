@@ -292,10 +292,10 @@ export function ReviewPrompt({ today, hasHistory }: { today: DateKey; hasHistory
 
 const useStyles = makeStyles((c) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  link: { backgroundColor: c.card, borderRadius: 28, padding: 18, marginBottom: 14 },
-  icon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  link: { backgroundColor: c.card, borderRadius: 16, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: c.border },
+  icon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   badge: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  badgeNum: { color: '#fff', fontWeight: '900', fontSize: 17 },
-  title: { fontSize: 16, fontWeight: '800', color: c.text },
-  text: { fontSize: 14, color: c.muted, marginTop: 3, fontWeight: '600', lineHeight: 19 },
+  badgeNum: { color: c.onStatus, fontWeight: '800', fontSize: 17, fontVariant: ['tabular-nums'] },
+  title: { fontSize: 16, lineHeight: 24, fontWeight: '700', color: c.text },
+  text: { fontSize: 14, color: c.muted, marginTop: 3, fontWeight: '600', lineHeight: 20 },
 }));

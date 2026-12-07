@@ -1,17 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Sabr mark (a heart split by a wave into white and green) on a round violet background. -->
+<!-- The approved Sabr Heart/S mark (from @silsilalabs/ui/logos/sabr.svg) on a round teal background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="48dp"
   android:height="48dp"
-  android:viewportWidth="64"
-  android:viewportHeight="64">
+  android:viewportWidth="128"
+  android:viewportHeight="128">
   <path
-    android:fillColor="#6A4DF4"
-    android:pathData="M32,0a32,32 0 1,1 0,64a32,32 0 1,1 0,-64z" />
+    android:fillColor="#073D36"
+    android:pathData="M64,0a64,64 0 1,1 0,128a64,64 0 1,1 0,-128z" />
   <path
-    android:fillColor="#FFFFFF"
-    android:pathData="M32,50C20,42,13,34.5,13,26.5C13,20.5,17.5,16,23,16C27,16,30.2,18.3,32,21.5C29.5,24.5,27.5,27,28,30C28.5,33,34,33.5,37,36C40,38.5,37,44,32,50Z" />
+    android:strokeColor="#FDF8F0"
+    android:strokeWidth="6"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M64,99 L34,73 c-24,-21 -7,-49 14,-45 c7,1 12,5 16,11 c4,-6 9,-10 16,-11 c21,-4 38,24 14,45 z" />
   <path
-    android:fillColor="#3FD49A"
-    android:pathData="M32,21.5C33.8,18.3,37,16,41,16C46.5,16,51,20.5,51,26.5C51,34.5,44,42,32,50C37,44,40,38.5,37,36C34,33.5,28.5,33,28,30C27.5,27,29.5,24.5,32,21.5Z" />
+    android:strokeColor="#FDF8F0"
+    android:strokeWidth="6"
+    android:strokeLineCap="round"
+    android:strokeLineJoin="round"
+    android:pathData="M88,52 H58 c-10,0 -16,4 -16,8 c0,4 6,8 16,8 h9 c9,0 15,4 15,8 c0,4 -6,8 -15,8 H48" />
+  <path
+    android:fillColor="#F2B843"
+    android:pathData="M88,46.5a5.5,5.5 0 1,1 0,11a5.5,5.5 0 1,1 0,-11z" />
 </vector>

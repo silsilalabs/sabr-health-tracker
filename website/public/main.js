@@ -62,9 +62,9 @@
       el.textContent = 'Version ' + rel.version + mb + date + '. Free, no account needed.';
     });
   }).catch(function () {});
-  // danishali.dev shows this page in a window. GitHub and other sites refuse to load
-  // inside it, so outside links (and downloads, which can fall back to GitHub) open
-  // in a new tab there.
+  // silsilalabs.com and danishali.dev can show this page in a window. GitHub and other sites
+  // refuse to load inside it, so outside links (and downloads, which can fall back to GitHub)
+  // open in a new tab there.
   if (window.top !== window.self) {
     document.querySelectorAll('a[href^="http"], a[data-download]').forEach(function (a) {
       a.target = '_blank';

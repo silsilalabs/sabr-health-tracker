@@ -25,7 +25,7 @@ import { FONT, makeStyles, radius, useTheme } from '../theme';
 const FAMILY: Record<string, string> = {
   normal: FONT.regular,
   '400': FONT.regular,
-  '500': FONT.semibold,
+  '500': FONT.medium,
   '600': FONT.semibold,
   '700': FONT.bold,
   bold: FONT.bold,
@@ -33,7 +33,7 @@ const FAMILY: Record<string, string> = {
   '900': FONT.black,
 };
 
-/** Text in the app font. fontWeight picks the matching Nunito weight. */
+/** Text in the app font. fontWeight picks the matching Inter weight. */
 export function Text({ style, ...props }: TextProps) {
   const c = useTheme();
   const flat: TextStyle = StyleSheet.flatten(style) ?? {};
@@ -143,7 +143,7 @@ export function Button({
   const c = useTheme();
   const s = useStyles();
   const bg = { primary: c.primary, secondary: c.primarySoft, danger: c.badSoft, ghost: 'transparent' }[kind];
-  const fg = { primary: c.onPrimary, secondary: c.primary, danger: c.bad, ghost: c.primary }[kind];
+  const fg = { primary: c.onPrimary, secondary: c.onSecondary, danger: c.bad, ghost: c.primary }[kind];
   return (
     <PressableScale
       accessibilityRole="button"
@@ -400,7 +400,7 @@ const useStyles = makeStyles((c) => ({
     borderColor: c.border,
   },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10, paddingHorizontal: 4 },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: c.text },
+  sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: c.text },
   button: {
     flexDirection: 'row',
     gap: 8,
@@ -412,39 +412,40 @@ const useStyles = makeStyles((c) => ({
     justifyContent: 'center',
   },
   buttonSmall: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.button },
-  buttonText: { fontSize: 16, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
-  buttonTextSmall: { fontSize: 14 },
+  buttonText: { fontSize: 16, lineHeight: 24, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+  buttonTextSmall: { fontSize: 14, lineHeight: 20 },
   chip: {
     minHeight: 48, justifyContent: 'center',
     paddingVertical: 9,
     paddingHorizontal: 15,
     borderRadius: radius.chip,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: c.controlBorder,
     backgroundColor: c.card,
     marginRight: 8,
     marginBottom: 8,
   },
-  chipText: { fontSize: 14, color: c.text, fontWeight: '600' },
-  field: { marginBottom: 18 },
-  label: { fontSize: 14, fontWeight: '800', color: c.text, marginBottom: 8, marginLeft: 4 },
-  hint: { fontSize: 12, color: c.muted, marginTop: 6, marginLeft: 4 },
+  chipText: { fontSize: 14, lineHeight: 20, color: c.text, fontWeight: '600' },
+  field: { marginBottom: 16 },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: c.text, marginBottom: 8, marginLeft: 4 },
+  hint: { fontSize: 13, lineHeight: 18, color: c.muted, marginTop: 6, marginLeft: 4 },
   input: {
+    minHeight: 48,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: c.controlBorder,
     borderRadius: radius.input,
     paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingVertical: 12,
     fontSize: 16,
     color: c.text,
     backgroundColor: c.card,
-    fontFamily: 'Nunito_600SemiBold',
+    fontFamily: FONT.semibold,
   },
   select: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  selectText: { flex: 1, fontSize: 16, fontWeight: '700', color: c.text },
+  selectText: { flex: 1, fontSize: 16, lineHeight: 24, fontWeight: '700', color: c.text },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: c.card, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, padding: 16, maxHeight: '90%' },
-  sheetTitle: { fontSize: 18, fontWeight: '900', color: c.text, marginBottom: 10, marginLeft: 8 },
-  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14 },
-  optionText: { flex: 1, fontSize: 16, fontWeight: '600', color: c.text },
+  sheetTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: c.text, marginBottom: 10, marginLeft: 8 },
+  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: radius.button },
+  optionText: { flex: 1, fontSize: 16, lineHeight: 24, fontWeight: '600', color: c.text },
 }));
