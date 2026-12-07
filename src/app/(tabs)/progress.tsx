@@ -49,7 +49,7 @@ export default function ProgressScreen() {
             {next ? <Text style={s.streakSub}>Next milestone: {next} days</Text> : null}
           </View>
           <View style={s.freezeBox}>
-            <Ionicons name="snow-outline" size={24} color="#fff" />
+            <Ionicons name="snow-outline" size={24} color={c.onStatus} />
             <Text style={s.freezeText}>
               {progress.freezes} {progress.freezes === 1 ? 'freeze' : 'freezes'}
             </Text>
@@ -199,7 +199,7 @@ export default function ProgressScreen() {
                 <Ionicons name={(b.has ? b.icon : 'lock-closed-outline') as keyof typeof Ionicons.glyphMap} size={26} color={b.has ? c.primary : c.faint} />
                 {b.has ? (
                   <View style={[s.badgeCheck, { backgroundColor: c.good }]}>
-                    <Ionicons name="checkmark" size={10} color="#fff" />
+                    <Ionicons name="checkmark" size={10} color={c.onStatus} />
                   </View>
                 ) : null}
               </View>
@@ -245,9 +245,10 @@ function Flame() {
     loop.start();
     return () => loop.stop();
   }, [v]);
+  const c = useTheme();
   return (
     <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }}>
-      <Ionicons name="flame" size={56} color="#fff" />
+      <Ionicons name="flame" size={56} color={c.onStatus} />
     </Animated.View>
   );
 }
@@ -287,38 +288,38 @@ function Bar({ value, color, delay, label, sub, highlight }: { value: number; co
 const useStyles = makeStyles((c) => ({
   scoreCard: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   scoreLabel: { fontSize: 11, color: c.muted, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
-  scoreBig: { fontSize: 40, fontWeight: '900', color: c.text, lineHeight: 46 },
+  scoreBig: { fontSize: 40, fontWeight: '900', color: c.text, lineHeight: 46, fontVariant: ['tabular-nums'] },
   hintTight: { fontSize: 12, color: c.muted, fontWeight: '600' },
-  reportLink: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: 28, padding: 18, marginBottom: 14 },
-  reportTitle: { fontSize: 16, fontWeight: '800', color: c.text },
-  streak: { borderRadius: 32, padding: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginBottom: 14 },
-  streakBig: { fontSize: 48, fontWeight: '900', color: '#fff', lineHeight: 52 },
-  streakLabel: { fontSize: 16, fontWeight: '800', color: '#fff' },
-  streakSub: { fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.85)', marginTop: 2 },
-  freezeBox: { alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 22, padding: 12, minWidth: 84 },
-  freezeText: { color: '#fff', fontWeight: '900', fontSize: 13, marginTop: 2 },
-  freezeSub: { color: 'rgba(255,255,255,0.85)', fontWeight: '700', fontSize: 11 },
+  reportLink: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: c.card, borderRadius: 16, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: c.border },
+  reportTitle: { fontSize: 16, lineHeight: 24, fontWeight: '700', color: c.text },
+  streak: { borderRadius: 16, padding: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14, marginBottom: 16 },
+  streakBig: { fontSize: 48, fontWeight: '900', color: c.onStatus, lineHeight: 52, fontVariant: ['tabular-nums'] },
+  streakLabel: { fontSize: 16, fontWeight: '800', color: c.onStatus },
+  streakSub: { fontSize: 13, fontWeight: '700', color: c.onStatus, opacity: 0.85, marginTop: 2 },
+  freezeBox: { alignItems: 'center', backgroundColor: c.dark ? 'rgba(23,19,26,0.16)' : 'rgba(255,255,255,0.2)', borderRadius: 12, padding: 12, minWidth: 84 },
+  freezeText: { color: c.onStatus, fontWeight: '800', fontSize: 13, marginTop: 2 },
+  freezeSub: { color: c.onStatus, opacity: 0.85, fontWeight: '700', fontSize: 11 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  stat: { width: '48%', alignItems: 'flex-start', paddingVertical: 18 },
-  statValue: { fontSize: 30, fontWeight: '900' },
+  stat: { width: '48%', alignItems: 'flex-start', paddingVertical: 16 },
+  statValue: { fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: 11, color: c.muted, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
-  statIcon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
-  segment: { flexDirection: 'row', backgroundColor: c.sunken, borderRadius: 18, padding: 4, marginBottom: 12 },
-  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 6, borderRadius: 14 },
-  segText: { fontSize: 14, fontWeight: '800', color: c.muted },
+  statIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  segment: { flexDirection: 'row', backgroundColor: c.sunken, borderRadius: 12, padding: 4, marginBottom: 12 },
+  segItem: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 6, borderRadius: 10 },
+  segText: { fontSize: 14, fontWeight: '700', color: c.muted },
   chart: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 8 },
   barCol: { alignItems: 'center', flex: 1 },
   barTrack: { width: 12, height: 100, borderRadius: 6, backgroundColor: c.sunken, justifyContent: 'flex-end', overflow: 'hidden' },
   barFill: { width: '100%', borderRadius: 6 },
   barLabel: { fontSize: 10, fontWeight: '800', color: c.muted, marginTop: 6 },
-  barSub: { fontSize: 10, fontWeight: '600', color: c.faint },
+  barSub: { fontSize: 10, fontWeight: '600', color: c.faint, fontVariant: ['tabular-nums'] },
   hint: { fontSize: 12, color: c.muted, marginTop: 12 },
   count: { fontSize: 14, fontWeight: '800', color: c.muted },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   badge: {
     width: '31%',
     backgroundColor: c.card,
-    borderRadius: 22,
+    borderRadius: 16,
     padding: 12,
     alignItems: 'center',
     marginBottom: 2,

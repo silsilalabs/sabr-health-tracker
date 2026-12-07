@@ -196,9 +196,9 @@ function MedCard({ med, today, streak, logs }: { med: Medication; today: string;
         {scheduled ? <WeekSquares days={medDays(med, logs, today)} color={med.color} today={today} /> : null}
         <View style={s.tags}>
           {paused ? <Text style={[s.tag, { backgroundColor: c.sunken, color: c.muted }]}>Paused</Text> : null}
-          {streak > 0 ? <Text style={[s.tag, { backgroundColor: c.warnSoft, color: c.flame }]}>{streak} in a row</Text> : null}
+          {streak > 0 ? <Text style={[s.tag, { backgroundColor: c.warnSoft, color: c.warn }]}>{streak} in a row</Text> : null}
           {scheduled && !paused ? (
-            <Text style={[s.tag, { backgroundColor: c.primarySoft, color: c.primary }]}>Consistency {Math.round(medConsistency(med, logs, today) * 100)}</Text>
+            <Text style={[s.tag, { backgroundColor: c.primarySoft, color: c.onSecondary }]}>Consistency {Math.round(medConsistency(med, logs, today) * 100)}</Text>
           ) : null}
           {foodLabel(med.food, med.foodWaitMinutes) ? (
             <Text style={[s.tag, { backgroundColor: c.sunken, color: c.muted }]}>{foodLabel(med.food, med.foodWaitMinutes)}</Text>

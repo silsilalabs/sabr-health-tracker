@@ -4,8 +4,8 @@ The Sabr watch app adds a **tile**: swipe sideways from the watch face to see it
 Samsung Health's tiles. It works on Wear OS 3 or newer, including every Galaxy Watch from
 the Watch4 on (Watch7 included).
 
-- A ring around the edge with one segment per dose today. Taken doses fill in violet,
-  skipped ones go grey, and when every dose is answered the whole ring turns green.
+- A ring around the edge with one segment per dose today. Taken doses fill in teal,
+  skipped ones go grey, and when every dose is answered the whole ring turns mint green.
 - When a dose is due: the time (and names, if you turned names on), with **Taken** and
   **Snooze** buttons. Pressing one updates the phone straight away, so the reminder clears
   there too.

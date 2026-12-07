@@ -1,7 +1,7 @@
 // Looks up the newest Sabr release on GitHub. Called from this site's server only, and the
 // answer is cached at Vercel's edge, so visitors' browsers never contact GitHub just to view
 // the page.
-export const REPO = 'danishali-codes/sabr-med-tracker';
+export const REPO = 'silsilalabs/sabr-health-tracker';
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases`;
 
 export async function latestRelease() {

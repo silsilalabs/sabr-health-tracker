@@ -65,9 +65,9 @@ function SettingsButton() {
 }
 
 const useStyles = makeStyles((c) => ({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 18, gap: 10 },
-  subtitle: { fontSize: 14, fontWeight: '700', color: c.muted },
-  title: { fontSize: 28, fontWeight: '900', color: c.text, letterSpacing: -0.5 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 12 },
+  subtitle: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: c.muted },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: c.text, letterSpacing: -0.4 },
   round: {
     width: 48,
     height: 48,
@@ -76,6 +76,6 @@ const useStyles = makeStyles((c) => ({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: c.controlBorder,
   },
 }));

@@ -27,15 +27,15 @@ import androidx.wear.protolayout.ModifiersBuilders;
  * When every dose is answered the ring turns green.
  */
 final class TileLayout {
-    // Sabr's dark palette (src/theme.ts in the phone app). Tiles always sit on black.
-    static final int PRIMARY = 0xFF9B85FF;
-    static final int GOOD = 0xFF3DD9A0;
-    static final int TRACK = 0xFF2B2640;
-    static final int SKIPPED = 0xFF5C5677;
-    static final int BAD = 0xFFFF6B85;
-    static final int TEXT = 0xFFFFFFFF;
-    static final int FAINT = 0xFFB9B3CF;
-    static final int ON_PRIMARY = 0xFF140F2B;
+    // Sabr's dark palette (src/theme.ts & @silsilalabs/ui tokens.json). Tiles always sit on black.
+    static final int PRIMARY = 0xFF80D9C5;
+    static final int GOOD = 0xFFA9E0B9;
+    static final int TRACK = 0xFF193C36;
+    static final int SKIPPED = 0xFF5D5261;
+    static final int BAD = 0xFFFFB4AC;
+    static final int TEXT = 0xFFF7EFF8;
+    static final int FAINT = 0xFFBFB3C2;
+    static final int ON_PRIMARY = 0xFF062D27;
 
     static final String CLICK_TAKE = "take:";
     static final String CLICK_SNOOZE = "snooze:";

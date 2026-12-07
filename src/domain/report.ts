@@ -221,17 +221,17 @@ export function reportHtml(
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   @page { size: A4; margin: 16mm; }
-  body { font-family: -apple-system, Roboto, 'Segoe UI', Arial, sans-serif; color: #1d1b2c; font-size: 11pt; }
-  h1 { font-size: 20pt; margin: 0 0 2pt; } h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid #ddd; padding-bottom: 3pt; }
-  .muted, .sub { color: #6b6880; } .sub { font-size: 9pt; }
-  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 5pt 4pt; border-bottom: 1px solid #eee; vertical-align: top; }
-  th { font-size: 9pt; color: #6b6880; font-weight: 600; } .n { text-align: right; } .bad { color: #c62d4a; font-weight: 700; }
-  .totals { display: flex; gap: 10pt; margin-top: 8pt; } .tile { flex: 1; background: #f4f3fa; border-radius: 8pt; padding: 8pt; }
-  .tile b { font-size: 16pt; display: block; }
-  .grid { display: flex; flex-wrap: wrap; gap: 3pt; } .cell { width: 18pt; height: 18pt; border-radius: 4pt; font-size: 7pt; display: flex; align-items: center; justify-content: center; color: #fff; }
-  .ok { background: #16a374; } .part { background: #e59a10; } .miss { background: #d9415d; } .none { background: #e6e5ee; color: #888; }
+  body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: #251C28; font-size: 11pt; }
+  h1 { font-size: 20pt; margin: 0 0 2pt; } h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid #DED6DF; padding-bottom: 3pt; }
+  .muted, .sub { color: #5D5261; } .sub { font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 5pt 4pt; border-bottom: 1px solid #DED6DF; vertical-align: top; }
+  th { font-size: 9pt; color: #5D5261; font-weight: 600; } .n { text-align: right; font-variant-numeric: tabular-nums; } .bad { color: #9D332E; font-weight: 700; }
+  .totals { display: flex; gap: 10pt; margin-top: 8pt; } .tile { flex: 1; background: #FBF7F1; border: 1px solid #DED6DF; border-radius: 8pt; padding: 8pt; }
+  .tile b { font-size: 16pt; display: block; font-variant-numeric: tabular-nums; color: #07564D; }
+  .grid { display: flex; flex-wrap: wrap; gap: 3pt; } .cell { width: 18pt; height: 18pt; border-radius: 4pt; font-size: 7pt; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; color: #FDF8F0; }
+  .ok { background: #1B623D; } .part { background: #79500D; } .miss { background: #9D332E; } .none { background: #FBF7F1; border: 1px solid #DED6DF; color: #5D5261; }
   .legend span { display: inline-block; width: 9pt; height: 9pt; border-radius: 2pt; margin: 0 3pt 0 10pt; vertical-align: middle; }
-  footer { margin-top: 20pt; font-size: 8.5pt; color: #6b6880; }
+  footer { margin-top: 20pt; font-size: 8.5pt; color: #5D5261; }
   </style></head><body>
   <h1>Medication report</h1>
   <div class="muted">${opts.patient ? `${esc(opts.patient)} · ` : ''}${range} (${r.days} days)</div>
@@ -256,7 +256,7 @@ export function reportHtml(
       : ''
   }
   ${opts.readings?.length ? readingsHtml(opts.readings, opts.sugarUnit ?? 'mgdl') : ''}
-  <footer>Made with Sabr on ${formatDateLong(toDateKey(opts.generatedAt))}. "Late" means taken outside the on-time window (more than ${opts.windowMinutes} minutes from the scheduled time, or on another day). This report is based on what was logged in the app.</footer>
+  <footer>Made with Sabr Health Tracker (sabr.silsilalabs.com) on ${formatDateLong(toDateKey(opts.generatedAt))}. "Late" means taken outside the on-time window (more than ${opts.windowMinutes} minutes from the scheduled time, or on another day). This report is based on what was logged in the app.</footer>
   </body></html>`;
 }
 

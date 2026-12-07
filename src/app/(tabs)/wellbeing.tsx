@@ -170,12 +170,12 @@ function IconBtn({ icon, label, onPress, disabled }: { icon: keyof typeof Ionico
 }
 
 const useStyles = makeStyles((c) => ({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 8 },
   spacer: { flexGrow: 1, flexBasis: 150 },
-  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: c.primarySoft },
-  editText: { fontSize: 13, fontWeight: '800', color: c.primary },
-  editRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  editBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: c.primarySoft },
+  editText: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: c.onSecondary },
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 10 },
   divider: { borderTopWidth: 1, borderTopColor: c.border },
-  iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' },
-  bubble: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  iconBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' },
+  bubble: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' },
 }));

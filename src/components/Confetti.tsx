@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Dimensions, Easing, StyleSheet, View } from 'react-native';
 
-const COLORS = ['#6A4DF4', '#16B582', '#F29D0C', '#F04A68', '#3AB7F0', '#FF7A3D', '#C04DE8', '#FFD23F'];
+const COLORS = ['#07564D', '#80D9C5', '#F2B843', '#1B623D', '#325A91', '#FF7A3D', '#CBECE3', '#9D332E'];
 
 /** A burst of confetti that falls once over the whole screen. Touches pass through it. */
 export function Confetti({ count = 80, onDone }: { count?: number; onDone?: () => void }) {

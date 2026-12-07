@@ -91,7 +91,7 @@ export default function SetupScreen() {
         : s0.routines;
     updateSettings({ ...patch, routines });
     // Blood sugar or blood pressure checks ticked with none set up yet: start them on the usual
-    // plan for this profile. They can be changed from the Meds tab.
+    // plan for this profile. They can be changed from the Medicine tab.
     for (const type of ['sugar', 'bp'] as const) {
       const on = type === 'sugar' ? features.sugarChecks : features.bpChecks;
       if (!on || s0.features[type === 'sugar' ? 'sugarChecks' : 'bpChecks'] || repo.getMeds().some((m) => m.check?.type === type)) continue;
@@ -208,7 +208,7 @@ export default function SetupScreen() {
             <Text style={s.title}>All set</Text>
             <Text style={s.body}>
               {fresh && profile.medsPerDay !== 'none'
-                ? 'Add your medicines now, one after another, or skip and add them from the Meds tab later.'
+                ? 'Add your medicines now, one after another, or skip and add them from the Medicine tab later.'
                 : 'You can change your features any time in Settings, Features.'}
             </Text>
             {(['sugar', 'bp'] as const)
@@ -216,7 +216,7 @@ export default function SetupScreen() {
               .filter((t) => !repo.getMeds().some((m) => m.check?.type === t))
               .map((t) => (
                 <Text key={t} style={s.body}>
-                  {t === 'sugar' ? 'Blood sugar checks' : 'Blood pressure checks'}: {defaultPlan(t, profile).label.toLowerCase()}. You can change the times or pick another plan in the Meds tab.
+                  {t === 'sugar' ? 'Blood sugar checks' : 'Blood pressure checks'}: {defaultPlan(t, profile).label.toLowerCase()}. You can change the times or pick another plan in the Medicine tab.
                 </Text>
               ))}
           </>

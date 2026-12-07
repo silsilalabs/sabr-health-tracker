@@ -193,7 +193,7 @@ function DayCell({
     else if (summary.status === 'complete') bg = c.good;
     else if (summary.status === 'partial') bg = c.warn;
     else if (summary.status === 'missed') bg = c.bad;
-    if (bg !== 'transparent') fg = '#fff';
+    if (bg !== 'transparent') fg = bg === c.primary ? c.onPrimary : c.onStatus;
   }
   return (
     <Pressable onPress={onPress} style={st.cell}>
@@ -228,17 +228,17 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 const useStyles = makeStyles((c) => ({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  arrowBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' },
-  month: { fontSize: 19, fontWeight: '900', color: c.text },
+  arrowBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: c.sunken, alignItems: 'center', justifyContent: 'center' },
+  month: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: c.text },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   weekday: { width: '14.28%', textAlign: 'center', fontSize: 12, fontWeight: '800', color: c.muted, marginBottom: 6 },
   cell: { width: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   dayBubble: { width: '82%', aspectRatio: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  dayText: { fontSize: 14, fontWeight: '700' },
+  dayText: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   legend: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
   statsRow: { flexDirection: 'row', gap: 12 },
   statCard: { flex: 1, alignItems: 'center', paddingVertical: 20 },
-  statValue: { fontSize: 30, fontWeight: '900', color: c.primary },
+  statValue: { fontSize: 30, fontWeight: '800', color: c.primary, fontVariant: ['tabular-nums'] },
   statLabel: { fontSize: 13, color: c.muted, textAlign: 'center', fontWeight: '600' },
   empty: { color: c.muted, paddingVertical: 12 },
   star: { position: 'absolute', top: -3, right: -3, width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

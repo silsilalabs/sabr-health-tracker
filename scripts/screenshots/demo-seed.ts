@@ -17,7 +17,7 @@ function seed() {
   const createdAt = atTime(start, '07:00').toISOString();
   const base = { archived: false, archivedAt: null, createdAt, notes: '' };
   const meds = [
-    { id: 'demo-metformin', name: 'Metformin', generic: 'metformin', dose: '500 mg', strength: '500 mg', amount: 1, perDose: 1, form: 'pill', shape: 'oblong', pillColor: '#FFFFFF', color: '#6A4DF4', stock: 48, refillAt: 14,
+    { id: 'demo-metformin', name: 'Metformin', generic: 'metformin', dose: '500 mg', strength: '500 mg', amount: 1, perDose: 1, form: 'pill', shape: 'oblong', pillColor: '#FFFFFF', color: '#07564D', stock: 48, refillAt: 14,
       schedule: { pattern: { kind: 'daily' }, times: ['08:00', '20:00'], startDate: start, dayTimes: [{ days: [1, 2], times: ['06:45', '20:00'] }, { days: [5, 6], times: ['10:00', '22:00'] }] } },
     { id: 'demo-omeprazole', name: 'Omeprazole', generic: 'omeprazole', dose: '20 mg', strength: '20 mg', amount: 1, perDose: 1, form: 'capsule', shape: 'capsule', pillColor: '#A98BE8', pillColor2: '#F49AB6', color: '#16B582', stock: 9, refillAt: 10,
       schedule: { pattern: { kind: 'daily' }, times: ['07:30'], startDate: start } },
