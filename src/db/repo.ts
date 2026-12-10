@@ -430,9 +430,66 @@ export function exportAll(): string {
   return JSON.stringify({ app: 'med-tracker', version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
 }
 
+// Columns each table accepts on restore, from database.ts: 'req' = NOT NULL without a default,
+// 'nn' = NOT NULL with a default (may be left out), 'null' = nullable. `json` holds an object as text.
+type ColRule = 'req' | 'nn' | 'null';
+const SCHEMA: Record<(typeof TABLES)[number], { cols: Record<string, ColRule>; json?: string }> = {
+  meds: { cols: { id: 'req', data: 'req', archived: 'nn', created_at: 'req' }, json: 'data' },
+  dose_log: { cols: { slot: 'req', med_id: 'req', date: 'req', time: 'req', status: 'req', at: 'req', stock_used: 'nn', amount: 'null' } },
+  day_summary: { cols: { date: 'req', data: 'req' }, json: 'data' },
+  snooze: { cols: { grp: 'req', until: 'req' } },
+  purchase: { cols: { item_id: 'req', price: 'req', at: 'req' } },
+  placement: { cols: { slot_id: 'req', item_id: 'req' } },
+  kv: { cols: { key: 'req', value: 'req' } },
+  day_note: { cols: { date: 'req', data: 'req' }, json: 'data' },
+  machine_night: { cols: { med_id: 'req', date: 'req', data: 'req' }, json: 'data' },
+  reading: { cols: { id: 'req', date: 'req', at: 'req', data: 'req' }, json: 'data' },
+};
+const REQUIRED_TABLES = ['meds', 'dose_log', 'kv'] as const;
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isJsonObj = (v: unknown) => {
+  try {
+    return typeof v === 'string' && isObj(JSON.parse(v));
+  } catch {
+    return false;
+  }
+};
+
+/** Checks the whole backup before anything is deleted; throws a readable message if it's off. */
+function checkBackup(json: string): Record<string, Record<string, string | number | null>[]> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    throw new Error('This is not a Sabr backup file.');
+  }
+  if (!isObj(parsed) || parsed.app !== 'med-tracker' || !isObj(parsed.data)) throw new Error('This is not a Sabr backup file.');
+  const data = parsed.data;
+  const damaged = () => new Error('This backup file is incomplete or damaged.');
+  for (const t of REQUIRED_TABLES) if (!Array.isArray(data[t])) throw damaged();
+  for (const t of TABLES) {
+    const rows = data[t];
+    if (rows === undefined) continue;
+    if (!Array.isArray(rows)) throw damaged();
+    const { cols, json: jsonCol } = SCHEMA[t];
+    for (const row of rows) {
+      if (!isObj(row) || Object.keys(row).length === 0) throw damaged();
+      for (const [c, v] of Object.entries(row)) {
+        const rule = cols[c];
+        if (!rule) throw damaged();
+        if (v === null ? rule !== 'null' : typeof v !== 'string' && typeof v !== 'number') throw damaged();
+      }
+      for (const [c, rule] of Object.entries(cols)) if (rule === 'req' && row[c] == null) throw damaged();
+      if (jsonCol && !isJsonObj(row[jsonCol])) throw damaged();
+      if (t === 'kv' && row.key === 'settings' && !isJsonObj(row.value)) throw damaged();
+    }
+  }
+  return data as Record<string, Record<string, string | number | null>[]>;
+}
+
 export function importAll(json: string) {
-  const parsed = JSON.parse(json) as { app?: string; data?: Record<string, Record<string, unknown>[]> };
-  if (parsed.app !== 'med-tracker' || !parsed.data) throw new Error('This is not a Sabr backup file.');
+  const data = checkBackup(json);
   // The app lock and the backup folder belong to this phone, not to the data.
   const here = getSettings();
   const db = getDb();
@@ -444,14 +501,10 @@ export function importAll(json: string) {
           if (!LOCAL_ONLY_KV.some((p) => r.key.startsWith(p))) db.runSync('DELETE FROM kv WHERE key = ?', r.key);
         }
       } else db.runSync(`DELETE FROM ${t}`);
-      for (const row of parsed.data![t] ?? []) {
+      for (const row of data[t] ?? []) {
         if (t === 'kv' && LOCAL_ONLY_KV.some((p) => String(row.key).startsWith(p))) continue;
         const cols = Object.keys(row);
-        if (cols.length === 0 || !cols.every((c) => /^[a-z_]+$/.test(c))) continue;
-        db.runSync(
-          `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-          cols.map((c) => row[c] as string | number | null),
-        );
+        db.runSync(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, cols.map((c) => row[c]));
       }
     }
     const restored = getKv('settings');
@@ -462,6 +515,7 @@ export function importAll(json: string) {
       hideInRecents: here.hideInRecents,
       autoBackup: here.autoBackup,
       fullyLocal: here.fullyLocal,
+      sync: here.sync,
     };
     db.runSync('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', 'settings', JSON.stringify(merged));
   });
