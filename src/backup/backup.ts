@@ -33,14 +33,43 @@ export async function saveToDrive(password: string) {
   await uploadToDrive(backupFileName(true), await makeBackup(password));
 }
 
+/** Removes previously shared backup files from the cache, after recipients have finished reading them. */
+export function cleanSharedBackupCache(): void {
+  try {
+    for (const item of new Directory(Paths.cache).list()) {
+      if (item instanceof File && (item.name ?? '').startsWith(PREFIX)) {
+        try {
+          item.delete();
+        } catch {
+          // Still in use or already gone.
+        }
+      }
+    }
+  } catch {
+    // Nothing cached yet.
+  }
+}
+
 /** Saves a backup to the cache and opens the share sheet so it can go anywhere. */
 export async function shareBackup(password: string | null) {
   const locked = !!password;
+  const payload = await makeBackup(password);
+  // Clear earlier exports first, and keep this one after the chooser returns so Android
+  // recipients (Drive, Files, email) can finish reading the FileProvider URI asynchronously.
+  // Stale exports are removed on the next app launch by cleanSharedBackupCache().
+  cleanSharedBackupCache();
   const file = new File(Paths.cache, backupFileName(locked));
-  if (file.exists) file.delete();
-  file.create();
-  file.write(await makeBackup(password));
-  await Sharing.shareAsync(file.uri, { mimeType: locked ? 'application/octet-stream' : 'application/json', dialogTitle: 'Save your backup' });
+  try {
+    if (file.exists) file.delete();
+    file.create();
+    file.write(payload);
+    await Sharing.shareAsync(file.uri, { mimeType: locked ? 'application/octet-stream' : 'application/json', dialogTitle: 'Save your backup' });
+  } catch (e) {
+    try {
+      if (file.exists) file.delete();
+    } catch {}
+    throw e;
+  }
 }
 
 export function needsPassword(text: string): boolean {
@@ -97,13 +126,24 @@ export async function runAutoBackup(): Promise<void> {
     return;
   }
   if (!s.folderUri) throw new Error('Choose a folder first.');
+  // Lock first and write to a new file, so a failure never costs an earlier good backup.
+  const payload = await makeBackup(password);
   const dir = new Directory(s.folderUri);
-  const name = backupFileName(true);
   const old = dir.list().filter((x): x is File => x instanceof File && (x.name ?? '').startsWith(PREFIX));
-  for (const f of old) if (f.name === name) f.delete();
-  const file = dir.createFile(name, 'application/octet-stream');
-  file.write(await makeBackup(password));
-  const rest = old.filter((f) => f.name !== name && f.exists).sort((a, b) => ((a.name ?? '') < (b.name ?? '') ? 1 : -1));
+  const now = new Date();
+  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map((n) => String(n).padStart(2, '0')).join('');
+  const file = dir.createFile(`${PREFIX}${toDateKey(now)}-${time}.sabr`, 'application/octet-stream');
+  try {
+    file.write(payload);
+  } catch (e) {
+    try {
+      file.delete();
+    } catch {}
+    throw e;
+  }
+  // Newest first by name without the extension, so "2026-12-10" counts as older than "2026-12-10-093000".
+  const stem = (f: File) => (f.name ?? '').replace(/\.(sabr|json)$/, '');
+  const rest = old.filter((f) => f.exists).sort((a, b) => (stem(a) < stem(b) ? 1 : -1));
   for (const f of rest.slice(KEEP_AUTO_FILES - 1)) {
     try {
       f.delete();

@@ -104,7 +104,7 @@ export default function SyncScreen() {
             label="Back up and share online"
             hint="On the Sabr server, or a PocketBase server you run yourself."
             value={s.enabled}
-            onChange={(v) => (v ? save({ enabled: true }) : sync.disconnect(false).then(() => (setSession(null), setCode(null))))}
+            onChange={(v) => (v ? save({ enabled: true }) : run('out', async () => (await sync.disconnect(false), setSession(null), setCode(null))))}
           />
         )}
       </Card>
@@ -224,10 +224,7 @@ export default function SyncScreen() {
                   label="Let someone see my doses"
                   hint="They see today's and yesterday's doses, whether each was taken, and your week. Only people you give the code to can see it."
                   value={s.share}
-                  onChange={(v) => {
-                    save({ share: v });
-                    if (!v) setCode(null);
-                  }}
+                  onChange={(v) => (v ? save({ share: true }) : run('stop-share', async () => (await sync.stopSharing(), setCode(null))))}
                 />
                 {s.share ? (
                   <>

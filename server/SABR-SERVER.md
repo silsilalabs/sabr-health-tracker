@@ -32,8 +32,10 @@ On the home server, in a new folder (say `~/sabr-sync`):
    services:
      sabr-sync:
        # A community image; PocketBase does not publish an official one.
-       # Pin a version tag once it's working, so updates happen when you choose.
-       image: ghcr.io/muchobien/pocketbase:latest
+       # Pinned so updates happen when you choose. To upgrade, change the tag to a newer
+       # PocketBase release (https://github.com/pocketbase/pocketbase/releases), then
+       # `docker compose pull && docker compose up -d`. Back up pb_data first.
+       image: ghcr.io/muchobien/pocketbase:0.40.6
        restart: unless-stopped
        ports:
          - "127.0.0.1:8091:8090"

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type DoseLog, type Medication } from '../../domain/types';
 import { slotKey, setTimeRules } from '../../domain/schedule';
 import { fromB64, newKey, open, seal, toB64 } from '../crypto';
-import { getShared, makeShareCode, parseShareCode, putVault, signIn, type Fetch } from '../pocketbase';
+import { deleteVault, getShared, makeShareCode, normalizeServer, parseShareCode, putVault, signIn, type Fetch } from '../pocketbase';
 import { buildStatus, nextAlerts, overdue } from '../status';
 
 const med = (id: string, name: string, times: string[]): Medication => ({
@@ -50,6 +50,15 @@ describe('share codes', () => {
     const c = { server: 'https://pb.example.com', id: 'abc123def456ghi', key: newKey() };
     expect(parseShareCode(`Follow me: ${makeShareCode(c)} thanks`)).toEqual(c);
     expect(() => parseShareCode('hello')).toThrow();
+  });
+
+  it('refuses cleartext servers and unsafe ids or keys', () => {
+    const key = newKey();
+    expect(() => parseShareCode(`MT1:http://evil.example~abc~${key}`)).toThrow(/https/);
+    expect(() => parseShareCode(`MT1:pb.example.com~../x~${key}`)).toThrow();
+    expect(() => parseShareCode(`MT1:pb.example.com~a/b~${key}`)).toThrow();
+    expect(() => parseShareCode('MT1:pb.example.com~abc~k$y')).toThrow();
+    expect(parseShareCode(`MT1:http://localhost:8090~abc~${key}`).server).toBe('http://localhost:8090');
   });
 });
 
@@ -104,6 +113,28 @@ describe('pocketbase client', () => {
     expect(s.server).toBe('https://pb.test');
     expect(await putVault(f, s, 'share', 'sealed', 'old')).toBe('new1');
     expect(await getShared(f, 'pb.test', 'new1')).toEqual({ data: 'x', updated: 'u' });
+  });
+
+  it('only allows https, or http to this computer, and no extras in the address', async () => {
+    expect(normalizeServer('https://pb.example.com/')).toBe('https://pb.example.com');
+    expect(normalizeServer('pb.example.com/base/')).toBe('https://pb.example.com/base');
+    expect(normalizeServer('http://localhost:8090')).toBe('http://localhost:8090');
+    expect(normalizeServer('http://127.0.0.1:8090')).toBe('http://127.0.0.1:8090');
+    expect(normalizeServer('http://[::1]:8090')).toBe('http://[::1]:8090');
+    for (const bad of ['http://example.com', 'ftp://example.com', 'https://user:pw@example.com', 'https://example.com?x=1', 'https://example.com#x', 'https://exa mple.com']) {
+      expect(() => normalizeServer(bad), bad).toThrow();
+    }
+    const f = (async () => new Response('{}')) as unknown as Fetch;
+    await expect(signIn(f, 'http://example.com', 'a', 'b')).rejects.toThrow(/https/);
+  });
+
+  it('url-encodes vault ids', async () => {
+    const urls: string[] = [];
+    const f = (async (url: string) => (urls.push(url), new Response(JSON.stringify({ id: 'x' })))) as unknown as Fetch;
+    const s = { server: 'https://pb.test', token: 't', userId: 'u', email: 'e' };
+    await putVault(f, s, 'share', 'd', 'a/../b');
+    await deleteVault(f, s, 'a/../b?x');
+    expect(urls).toEqual(['https://pb.test/api/collections/vaults/records/a%2F..%2Fb', 'https://pb.test/api/collections/vaults/records/a%2F..%2Fb%3Fx']);
   });
 
   it('turns a 401 into a sign-in message', async () => {

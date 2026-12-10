@@ -132,6 +132,8 @@ export async function hasPasswordUnlock(): Promise<boolean> {
 
 /** Signs out and stops sharing. Your server copy is deleted too if `wipe` is set. */
 export async function disconnect(wipe: boolean) {
+  cancelTimers();
+  await shareInFlight?.catch(() => {});
   const s = await getSession();
   if (s && wipe) {
     // If a delete fails, stay signed in and keep the ids so it can be tried again.
@@ -146,9 +148,15 @@ export async function disconnect(wipe: boolean) {
       repo.deleteKv(k);
     }
   }
-  // Signing out always tries to take down your shared status, so old codes show nothing stale.
+  // Signing out takes down your shared status, so old codes stop working. If that fails, stay signed in to retry.
   const shareId = repo.getKv('share_id');
-  if (s && shareId && !wipe) await pb.deleteVault(f, s, shareId).catch(() => {});
+  if (s && shareId && !wipe) {
+    try {
+      await pb.deleteVault(f, s, shareId);
+    } catch (e) {
+      throw new Error(`Could not remove your shared status from the server, so you are still signed in. ${e instanceof Error ? e.message : ''}`.trim());
+    }
+  }
   repo.deleteKv('backup_id');
   repo.deleteKv('share_id');
   await forgetKey(SHARE_KEY);
@@ -156,6 +164,28 @@ export async function disconnect(wipe: boolean) {
   await setSession(null);
   const st = repo.getSettings();
   repo.saveSettings({ ...st, sync: { ...st.sync, enabled: false, backup: false, share: false } });
+}
+
+/** Stops sharing: removes your status from the server so old codes stop working, and forgets the share key. */
+export async function stopSharing(): Promise<void> {
+  if (shareTimer) clearTimeout(shareTimer);
+  shareTimer = null;
+  await shareInFlight?.catch(() => {});
+  const shareId = repo.getKv('share_id');
+  if (shareId) {
+    const s = await getSession();
+    if (!s) throw new Error('Sign in to your server first, so your shared status can be removed.');
+    try {
+      await pb.deleteVault(f, s, shareId);
+    } catch (e) {
+      throw new Error(`Could not remove your shared status from the server, so sharing is still on. ${e instanceof Error ? e.message : ''}`.trim());
+    }
+    repo.deleteKv('share_id');
+    repo.deleteKv('last_share');
+  }
+  await forgetKey(SHARE_KEY);
+  const st = repo.getSettings();
+  repo.saveSettings({ ...st, sync: { ...st.sync, share: false } });
 }
 
 async function withSession<T>(fn: (s: pb.Session) => Promise<T>): Promise<T | null> {
@@ -179,29 +209,39 @@ function record(key: 'last_backup' | 'last_share', err?: unknown) {
   }
 }
 
+let shareInFlight: Promise<void> | null = null;
+
 export async function pushShare(): Promise<void> {
   const st = repo.getSettings();
   if (!st.sync.enabled || !st.sync.share || !cloudAllowed()) return;
-  try {
-    const done = await withSession(async (s) => {
-      const now = new Date();
-      const today = toDateKey(now);
-      const status = buildStatus({
-        meds: repo.getMeds(),
-        logs: indexLogs(repo.getLogs(toDateKey(new Date(now.getTime() - 9 * 86400_000)), today)),
-        today,
-        now,
-        name: st.sync.shareAs.trim() || 'Someone',
-        showNames: st.sync.shareNames,
+  const run = (async () => {
+    try {
+      const done = await withSession(async (s) => {
+        const now = new Date();
+        const today = toDateKey(now);
+        const status = buildStatus({
+          meds: repo.getMeds(),
+          logs: indexLogs(repo.getLogs(toDateKey(new Date(now.getTime() - 9 * 86400_000)), today)),
+          today,
+          now,
+          name: st.sync.shareAs.trim() || 'Someone',
+          showNames: st.sync.shareNames,
+        });
+        const data = seal(JSON.stringify(status), await keyFor(SHARE_KEY));
+        const id = await pb.putVault(f, s, 'share', data, repo.getKv('share_id'));
+        if (id !== repo.getKv('share_id')) repo.setKv('share_id', id, false);
+        return true;
       });
-      const data = seal(JSON.stringify(status), await keyFor(SHARE_KEY));
-      const id = await pb.putVault(f, s, 'share', data, repo.getKv('share_id'));
-      if (id !== repo.getKv('share_id')) repo.setKv('share_id', id, false);
-      return true;
-    });
-    if (done) record('last_share');
-  } catch (e) {
-    record('last_share', e);
+      if (done) record('last_share');
+    } catch (e) {
+      record('last_share', e);
+    }
+  })();
+  shareInFlight = run;
+  try {
+    await run;
+  } finally {
+    if (shareInFlight === run) shareInFlight = null;
   }
 }
 
@@ -409,6 +449,12 @@ export async function scheduleCareAlerts() {
 let shareTimer: ReturnType<typeof setTimeout> | null = null;
 let backupTimer: ReturnType<typeof setTimeout> | null = null;
 let stop: (() => void) | null = null;
+
+function cancelTimers() {
+  if (shareTimer) clearTimeout(shareTimer);
+  if (backupTimer) clearTimeout(backupTimer);
+  shareTimer = backupTimer = null;
+}
 
 /** Starts listening for changes. Safe to call more than once. */
 export function startSync() {
