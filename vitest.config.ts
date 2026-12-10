@@ -12,6 +12,6 @@ export default defineConfig({
       { find: /^react-native-android-widget$/, replacement: here('./node_modules/react-native-android-widget/lib/module/index.js') },
     ],
   },
-  esbuild: { jsx: 'automatic' },
+  oxc: { jsx: { runtime: 'automatic' } },
   test: { server: { deps: { inline: ['react-native-android-widget'] } } },
 });

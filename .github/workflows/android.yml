@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
   apk:
@@ -156,9 +157,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+        # Updated in place (upload new, then remove old) so the download link never 404s mid-publish.
         run: |
-          gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/*.apk watch/*.apk --target "$GITHUB_SHA" --title "Latest build" --notes "Built from ${GITHUB_SHA::7}. Download the sabr .apk on your Android phone and open it to install. The sabr-watch .apk is the optional Wear OS watch app with the Sabr tile."
+          notes="Built from ${GITHUB_SHA::7}. Download the sabr .apk on your Android phone and open it to install. The sabr-watch .apk is the optional Wear OS watch app with the Sabr tile."
+          if ! gh release view latest >/dev/null 2>&1; then
+            gh release create latest dist/*.apk watch/*.apk --target "$GITHUB_SHA" --title "Latest build" --notes "$notes"
+            exit 0
+          fi
+          gh release upload latest dist/*.apk watch/*.apk --clobber
+          # --target alone doesn't move a tag that already exists, so point the tag at this commit first.
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          gh release edit latest --target "$GITHUB_SHA" --title "Latest build" --notes "$notes"
+          keep=" $(cd dist && echo *.apk) $(cd watch && echo *.apk) "
+          gh release view latest --json assets -q '.assets[].name' | while read -r name; do
+            case "$name" in sabr-*.apk) ;; *) continue ;; esac
+            case "$keep" in *" $name "*) ;; *) gh release delete-asset latest "$name" -y ;; esac
+          done
       - uses: actions/checkout@v4
         with:
           path: repo
