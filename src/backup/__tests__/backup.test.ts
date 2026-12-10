@@ -11,6 +11,10 @@ const fs = vi.hoisted(() => {
     constructor(dirOrName: unknown, name?: string) {
       this.name = name ?? String(dirOrName);
       this.uri = `file://${this.name}`;
+      if (dirOrName === 'cache') {
+        this.exists = false;
+        state.cache.push(this);
+      }
     }
     create() {
       log.push(`create ${this.name}`);
@@ -26,11 +30,12 @@ const fs = vi.hoisted(() => {
       this.exists = false;
     }
   }
-  const state = { failWrite: false, folder: [] as File[] };
+  const state = { failWrite: false, folder: [] as File[], cache: [] as File[] };
   class Directory {
     constructor(public uri: string) {}
     list() {
-      return state.folder.filter((f) => f.exists);
+      const target = this.uri === 'cache' ? state.cache : state.folder;
+      return target.filter((f) => f.exists);
     }
     createFile(name: string) {
       log.push(`create ${name}`);
@@ -66,14 +71,17 @@ vi.mock('../../db/repo', () => ({
 const Sharing = await import('expo-sharing');
 const crypto = await import('../crypto');
 const repo = await import('../../db/repo');
-const { runAutoBackup, shareBackup } = await import('../backup');
+const { cleanSharedBackupCache, runAutoBackup, shareBackup } = await import('../backup');
 
 const existing = (...names: string[]) => (fs.state.folder = names.map((n) => new fs.File(n)));
+const cached = (...names: string[]) => (fs.state.cache = names.map((n) => new fs.File(n)));
 const names = () => fs.state.folder.filter((f) => f.exists).map((f) => f.name).sort();
+const cacheNames = () => fs.state.cache.filter((f) => f.exists).map((f) => f.name).sort();
 
 beforeEach(() => {
   fs.log.length = 0;
   fs.state.failWrite = false;
+  fs.state.cache = [];
   vi.clearAllMocks();
 });
 
@@ -118,18 +126,29 @@ describe('runAutoBackup to a folder', () => {
 });
 
 describe('shareBackup', () => {
-  it('shares a locked file and removes it from the cache afterwards', async () => {
+  it('cleans earlier exports, shares a locked file, and keeps it for the recipient to finish reading', async () => {
+    cached('sabr-backup-2026-12-01.json', 'rxnorm-names.json');
     await shareBackup('pw');
     expect(Sharing.shareAsync).toHaveBeenCalledWith(expect.stringMatching(/\.sabr$/), expect.objectContaining({ mimeType: 'application/octet-stream' }));
     expect(fs.log[0]).toBe('lock');
-    expect(fs.log.at(-1)).toMatch(/^delete .*\.sabr$/);
+    expect(fs.log).toContain('delete sabr-backup-2026-12-01.json');
+    expect(fs.log.at(-1)).toMatch(/^write .*\.sabr$/);
+    expect(cacheNames()).toContain('rxnorm-names.json');
+    expect(cacheNames().some((n) => n.endsWith('.sabr'))).toBe(true);
   });
 
-  it('removes the plain JSON from the cache even when sharing fails', async () => {
+  it('removes the plain JSON from the cache when sharing fails', async () => {
     vi.mocked(Sharing.shareAsync).mockRejectedValueOnce(new Error('cancelled'));
     await expect(shareBackup(null)).rejects.toThrow('cancelled');
     expect(crypto.lockBackup).not.toHaveBeenCalled();
     expect(fs.log.some((l) => /^write .*\.json$/.test(l))).toBe(true);
     expect(fs.log.at(-1)).toMatch(/^delete .*\.json$/);
+    expect(cacheNames()).toEqual([]);
+  });
+
+  it('cleanSharedBackupCache removes stale backup exports without touching other cache files', () => {
+    cached('sabr-backup-2026-12-01.json', 'sabr-backup-2026-12-02.sabr', 'rxnorm-names.json');
+    cleanSharedBackupCache();
+    expect(cacheNames()).toEqual(['rxnorm-names.json']);
   });
 });

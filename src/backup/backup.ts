@@ -33,21 +33,42 @@ export async function saveToDrive(password: string) {
   await uploadToDrive(backupFileName(true), await makeBackup(password));
 }
 
+/** Removes previously shared backup files from the cache, after recipients have finished reading them. */
+export function cleanSharedBackupCache(): void {
+  try {
+    for (const item of new Directory(Paths.cache).list()) {
+      if (item instanceof File && (item.name ?? '').startsWith(PREFIX)) {
+        try {
+          item.delete();
+        } catch {
+          // Still in use or already gone.
+        }
+      }
+    }
+  } catch {
+    // Nothing cached yet.
+  }
+}
+
 /** Saves a backup to the cache and opens the share sheet so it can go anywhere. */
 export async function shareBackup(password: string | null) {
   const locked = !!password;
   const payload = await makeBackup(password);
+  // Clear earlier exports first, and keep this one after the chooser returns so Android
+  // recipients (Drive, Files, email) can finish reading the FileProvider URI asynchronously.
+  // Stale exports are removed on the next app launch by cleanSharedBackupCache().
+  cleanSharedBackupCache();
   const file = new File(Paths.cache, backupFileName(locked));
   try {
     if (file.exists) file.delete();
     file.create();
     file.write(payload);
     await Sharing.shareAsync(file.uri, { mimeType: locked ? 'application/octet-stream' : 'application/json', dialogTitle: 'Save your backup' });
-  } finally {
-    // Don't leave a copy (possibly plain JSON) lying in the cache.
+  } catch (e) {
     try {
       if (file.exists) file.delete();
     } catch {}
+    throw e;
   }
 }
 

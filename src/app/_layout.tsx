@@ -27,7 +27,7 @@ import { refreshWidget } from '../widget/update';
 import * as repo from '../db/repo';
 import { startSync, syncNow } from '../sync/engine';
 import { AppLockGate } from '../components/AppLock';
-import { autoBackupIfDue } from '../backup/backup';
+import { autoBackupIfDue, cleanSharedBackupCache } from '../backup/backup';
 
 // Show reminders even while the app is open.
 Notifications.setNotificationHandler({
@@ -66,6 +66,7 @@ export default function RootLayout() {
     // Optional sync: does nothing unless turned on in Settings.
     startSync();
     syncNow().catch(() => {});
+    cleanSharedBackupCache();
     autoBackupIfDue().catch(() => {});
 
     const onResponse = (r: Notifications.NotificationResponse) => {
