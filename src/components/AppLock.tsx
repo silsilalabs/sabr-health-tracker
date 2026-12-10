@@ -18,21 +18,64 @@ export async function canUseAppLock(): Promise<boolean> {
   }
 }
 
+/** When the app was left, kept outside React so the unlock prompt (used on other screens too) can see it. */
+export interface LockTimes {
+  /** Left the app with no prompt open. */
+  leftAt: number | null;
+  /** Left the app while a fingerprint/PIN prompt was open (the PIN screen does this too). */
+  authLeftAt: number | null;
+}
+
+export type LockEvent =
+  | { type: 'background' | 'active'; now: number; authenticating: boolean }
+  | { type: 'authDone'; now: number; success: boolean; inBackground: boolean };
+
+/**
+ * The app lock's rules, kept pure so they can be tested. Returns the new times, and whether
+ * to lock now. Leaving the app during a prompt counts only if the prompt then fails, so
+ * the PIN screen can't re-lock a good unlock and cancelling it can't skip the lock.
+ */
+export function nextLock(t: LockTimes, e: LockEvent, lock: { appLock: boolean; lockAfterMinutes: number }): LockTimes & { lock: boolean } {
+  const due = (from: number) => lock.appLock && e.now - from >= lock.lockAfterMinutes * 60_000;
+  if (e.type === 'background') {
+    if (e.authenticating) return { ...t, authLeftAt: t.authLeftAt ?? e.now, lock: false };
+    // Lock before the phone takes its recent-apps picture, so nothing shows there or on return.
+    return { ...t, leftAt: e.now, lock: lock.appLock && lock.lockAfterMinutes === 0 };
+  }
+  if (e.type !== 'authDone') {
+    if (e.authenticating || t.leftAt == null) return { ...t, lock: false };
+    return { ...t, leftAt: null, lock: due(t.leftAt) };
+  }
+  if (e.success || t.authLeftAt == null) return { leftAt: null, authLeftAt: null, lock: false };
+  // The prompt failed or was cancelled after leaving the app: count that time away.
+  if (e.inBackground) return { leftAt: t.authLeftAt, authLeftAt: null, lock: lock.appLock && lock.lockAfterMinutes === 0 };
+  return { leftAt: null, authLeftAt: null, lock: due(t.authLeftAt) };
+}
+
 let authenticating = false;
+let times: LockTimes = { leftAt: null, authLeftAt: null };
+let onLock: (() => void) | null = null;
+
+function apply(e: LockEvent) {
+  const { lock, ...rest } = nextLock(times, e, repo.getSettings());
+  times = rest;
+  if (lock) onLock?.();
+}
 
 /** Asks for fingerprint, face or the phone's PIN, pattern or password. */
 export async function unlockWithDevice(prompt = 'Unlock Sabr'): Promise<boolean> {
   authenticating = true;
+  let ok = false;
   try {
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: prompt, disableDeviceFallback: false, cancelLabel: 'Cancel' });
-    return r.success;
+    ok = r.success;
   } catch {
-    return false;
+    ok = false;
   } finally {
-    // Only the prompt itself (the PIN screen sends the app to the background) is ignored;
-    // leaving the app any time after it closes counts.
     authenticating = false;
+    apply({ type: 'authDone', now: Date.now(), success: ok, inBackground: AppState.currentState !== 'active' });
   }
+  return ok;
 }
 
 /**
@@ -44,11 +87,13 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const settings = useSettings();
   const c = useTheme();
   const [locked, setLocked] = useState(() => repo.getSettings().appLock);
-  const leftAt = useRef<number | null>(null);
   const asking = useRef(false);
+  const lockedNow = useRef(locked);
+  lockedNow.current = locked;
 
   const tryUnlock = useCallback(async () => {
-    if (asking.current) return;
+    // Never prompt while in the background (we lock there on purpose); 'active' asks again.
+    if (asking.current || AppState.currentState !== 'active') return;
     asking.current = true;
     const ok = await unlockWithDevice();
     asking.current = false;
@@ -60,19 +105,16 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   }, [settings.appLock]);
 
   useEffect(() => {
+    onLock = () => setLocked(true);
     const sub = AppState.addEventListener('change', (s) => {
-      const lock = repo.getSettings();
-      if (s === 'background') {
-        if (!authenticating) leftAt.current = Date.now();
-      } else if (s === 'active') {
-        if (leftAt.current == null) return;
-        const away = Date.now() - leftAt.current;
-        leftAt.current = null;
-        if (lock.appLock && !authenticating && away >= lock.lockAfterMinutes * 60_000) setLocked(true);
-      }
+      if (s === 'background' || s === 'active') apply({ type: s, now: Date.now(), authenticating });
+      if (s === 'active' && lockedNow.current) void tryUnlock();
     });
-    return () => sub.remove();
-  }, []);
+    return () => {
+      onLock = null;
+      sub.remove();
+    };
+  }, [tryUnlock]);
 
   useEffect(() => {
     if (locked) tryUnlock();
