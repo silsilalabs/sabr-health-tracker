@@ -128,6 +128,7 @@ describe('backup export and import', () => {
     ['row not an object', backup({ ...good(), meds: [[1]] })],
     ['empty row', backup({ ...good(), dose_log: [{}] })],
     ['unknown column', backup({ ...good(), meds: [{ ...good().meds[0], evil: 1 }] })],
+    ['prototype column name', backup({ ...good(), meds: [{ ...good().meds[0], toString: 'x' }] })],
     ['missing required column', backup({ ...good(), meds: [{ id: 'm', data: '{}' }] })],
     ['null in NOT NULL column', backup({ ...good(), meds: [{ ...good().meds[0], archived: null }] })],
     ['boolean value', backup({ ...good(), meds: [{ ...good().meds[0], archived: true }] })],

@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const store = new Map<string, string>();
 const kv = new Map<string, string>();
-let settings: { fullyLocal: boolean; sync: { enabled: boolean; backup: boolean; share: boolean } };
+let settings: { fullyLocal: boolean; sync: { enabled: boolean; backup: boolean; share: boolean; shareAs: string; shareNames: boolean } };
 const deleteVault = vi.fn();
+const putVault = vi.fn();
 
 vi.mock('expo-secure-store', () => ({
   getItemAsync: async (k: string) => store.get(k) ?? null,
@@ -20,12 +21,17 @@ vi.mock('../../db/repo', () => ({
   deleteKv: (k: string) => void kv.delete(k),
   getSettings: () => settings,
   saveSettings: (s: typeof settings) => void (settings = s),
+  getMeds: () => [],
+  getLogs: () => [],
   subscribe: () => () => {},
 }));
 vi.mock('../../privacy', () => ({ assertCloudAllowed: () => {}, cloudAllowed: () => true }));
-vi.mock('../pocketbase', () => ({ deleteVault: (...a: unknown[]) => deleteVault(...a) }));
+vi.mock('../pocketbase', () => ({
+  deleteVault: (...a: unknown[]) => deleteVault(...a),
+  putVault: (...a: unknown[]) => putVault(...a),
+}));
 
-const { disconnect, stopSharing } = await import('../engine');
+const { disconnect, pushShare, stopSharing } = await import('../engine');
 
 const session = { server: 'https://pb.test', token: 't', userId: 'u1', email: 'a@b.c' };
 
@@ -33,9 +39,10 @@ beforeEach(() => {
   store.clear();
   kv.clear();
   deleteVault.mockReset();
-  settings = { fullyLocal: false, sync: { enabled: true, backup: false, share: true } };
+  putVault.mockReset();
+  settings = { fullyLocal: false, sync: { enabled: true, backup: false, share: true, shareAs: 'Mum', shareNames: false } };
   store.set('sync_session', JSON.stringify(session));
-  store.set('sync_share_key', 'k');
+  store.set('sync_share_key', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
   kv.set('share_id', 'share1');
   kv.set('last_share', 'then');
 });
@@ -54,8 +61,22 @@ describe('stopSharing', () => {
     deleteVault.mockRejectedValue(new Error('offline'));
     await expect(stopSharing()).rejects.toThrow(/still on/);
     expect(kv.get('share_id')).toBe('share1');
-    expect(store.get('sync_share_key')).toBe('k');
+    expect(store.get('sync_share_key')).toBe('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
     expect(settings.sync.share).toBe(true);
+  });
+
+  it('waits for an in-flight share push before deleting the vault', async () => {
+    kv.delete('share_id');
+    let finishPush!: (id: string) => void;
+    putVault.mockReturnValue(new Promise<string>((r) => (finishPush = r)));
+    const pushing = pushShare();
+    await Promise.resolve();
+    const stopping = stopSharing();
+    finishPush('created-mid-stop');
+    await Promise.all([pushing, stopping]);
+    expect(deleteVault).toHaveBeenCalledWith(expect.any(Function), session, 'created-mid-stop');
+    expect(kv.has('share_id')).toBe(false);
+    expect(settings.sync.share).toBe(false);
   });
 
   it('needs a session to remove a shared status', async () => {
@@ -80,7 +101,7 @@ describe('disconnect(false)', () => {
     await expect(disconnect(false)).rejects.toThrow(/still signed in/);
     expect(kv.get('share_id')).toBe('share1');
     expect(store.has('sync_session')).toBe(true);
-    expect(store.get('sync_share_key')).toBe('k');
+    expect(store.get('sync_share_key')).toBe('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
     expect(settings.sync.share).toBe(true);
   });
 });

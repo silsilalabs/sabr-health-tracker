@@ -476,8 +476,8 @@ function checkBackup(json: string): Record<string, Record<string, string | numbe
     for (const row of rows) {
       if (!isObj(row) || Object.keys(row).length === 0) throw damaged();
       for (const [c, v] of Object.entries(row)) {
+        if (!Object.prototype.hasOwnProperty.call(cols, c)) throw damaged();
         const rule = cols[c];
-        if (!rule) throw damaged();
         if (v === null ? rule !== 'null' : typeof v !== 'string' && typeof v !== 'number') throw damaged();
       }
       for (const [c, rule] of Object.entries(cols)) if (rule === 'req' && row[c] == null) throw damaged();

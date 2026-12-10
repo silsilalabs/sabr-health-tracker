@@ -133,6 +133,7 @@ export async function hasPasswordUnlock(): Promise<boolean> {
 /** Signs out and stops sharing. Your server copy is deleted too if `wipe` is set. */
 export async function disconnect(wipe: boolean) {
   cancelTimers();
+  await shareInFlight?.catch(() => {});
   const s = await getSession();
   if (s && wipe) {
     // If a delete fails, stay signed in and keep the ids so it can be tried again.
@@ -169,6 +170,7 @@ export async function disconnect(wipe: boolean) {
 export async function stopSharing(): Promise<void> {
   if (shareTimer) clearTimeout(shareTimer);
   shareTimer = null;
+  await shareInFlight?.catch(() => {});
   const shareId = repo.getKv('share_id');
   if (shareId) {
     const s = await getSession();
@@ -207,29 +209,39 @@ function record(key: 'last_backup' | 'last_share', err?: unknown) {
   }
 }
 
+let shareInFlight: Promise<void> | null = null;
+
 export async function pushShare(): Promise<void> {
   const st = repo.getSettings();
   if (!st.sync.enabled || !st.sync.share || !cloudAllowed()) return;
-  try {
-    const done = await withSession(async (s) => {
-      const now = new Date();
-      const today = toDateKey(now);
-      const status = buildStatus({
-        meds: repo.getMeds(),
-        logs: indexLogs(repo.getLogs(toDateKey(new Date(now.getTime() - 9 * 86400_000)), today)),
-        today,
-        now,
-        name: st.sync.shareAs.trim() || 'Someone',
-        showNames: st.sync.shareNames,
+  const run = (async () => {
+    try {
+      const done = await withSession(async (s) => {
+        const now = new Date();
+        const today = toDateKey(now);
+        const status = buildStatus({
+          meds: repo.getMeds(),
+          logs: indexLogs(repo.getLogs(toDateKey(new Date(now.getTime() - 9 * 86400_000)), today)),
+          today,
+          now,
+          name: st.sync.shareAs.trim() || 'Someone',
+          showNames: st.sync.shareNames,
+        });
+        const data = seal(JSON.stringify(status), await keyFor(SHARE_KEY));
+        const id = await pb.putVault(f, s, 'share', data, repo.getKv('share_id'));
+        if (id !== repo.getKv('share_id')) repo.setKv('share_id', id, false);
+        return true;
       });
-      const data = seal(JSON.stringify(status), await keyFor(SHARE_KEY));
-      const id = await pb.putVault(f, s, 'share', data, repo.getKv('share_id'));
-      if (id !== repo.getKv('share_id')) repo.setKv('share_id', id, false);
-      return true;
-    });
-    if (done) record('last_share');
-  } catch (e) {
-    record('last_share', e);
+      if (done) record('last_share');
+    } catch (e) {
+      record('last_share', e);
+    }
+  })();
+  shareInFlight = run;
+  try {
+    await run;
+  } finally {
+    if (shareInFlight === run) shareInFlight = null;
   }
 }
 
