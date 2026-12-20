@@ -41,6 +41,8 @@ EAS (`npx eas-cli@latest build`) is optional. Consider it later for store releas
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
 
-## Silsila Labs design reference
+## Silsila Labs design system
 
-Use the [Sabr screen references and interaction specs](https://github.com/silsilalabs/ui/blob/main/docs/references/sabr.md) in the private shared UI repo when you have access. Keep the phone, Watch, and public website scopes distinct. Confirm actual behavior against this product repository.
+- Shared colours, spacing, radii, typography, and touch targets for the React Native app (`src/theme.ts`, `src/widget/theme.ts`) come from `@silsilalabs/tokens/native` (`getNativePalette('sabr', 'light' | 'dark' | 'black')`).
+- The public site in `website/` is a React + Vite app consuming `@silsilalabs/ui` (`brand="sabr"`).
+- Use the [Sabr screen references and interaction specs](https://github.com/silsilalabs/ui/blob/main/docs/references/sabr.md) in `silsilalabs/ui`. Keep the phone, Watch, and public website scopes distinct. Confirm actual behavior against this product repository.
