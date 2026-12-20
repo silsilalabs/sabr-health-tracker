@@ -1,5 +1,12 @@
 import { createContext, useContext, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
+import {
+  getNativePalette,
+  radius as sharedRadius,
+  space as sharedSpace,
+  TOUCH_TARGET as sharedTouchTarget,
+  type as sharedType,
+} from '@silsilalabs/tokens/native';
 
 export interface Palette {
   dark: boolean;
@@ -38,78 +45,82 @@ export interface Palette {
   tabBar: string;
 }
 
+const sabrLight = getNativePalette('sabr', 'light');
+const sabrDark = getNativePalette('sabr', 'dark');
+const sabrBlack = getNativePalette('sabr', 'black');
+
 export const light: Palette = {
-  dark: false,
-  bg: '#FBF7F1',
-  card: '#FFFFFF',
-  sunken: '#CBECE3',
-  text: '#251C28',
-  muted: '#5D5261',
-  faint: '#B9B7CC',
-  border: '#DED6DF',
-  controlBorder: '#88788A',
-  primary: '#07564D',
-  primarySoft: '#CBECE3',
-  onPrimary: '#FDF8F0',
-  onSecondary: '#082F2A',
-  amber: '#F2B843',
-  good: '#1B623D',
-  goodSoft: '#E4F4E8',
-  warn: '#79500D',
-  warnSoft: '#FFF0CB',
-  bad: '#9D332E',
-  badSoft: '#FBE4DF',
-  info: '#325A91',
-  infoSoft: '#EAF2FF',
-  onStatus: '#FDF8F0',
+  dark: sabrLight.dark,
+  bg: sabrLight.bg,
+  card: sabrLight.card,
+  sunken: sabrLight.primarySoft,
+  text: sabrLight.text,
+  muted: sabrLight.muted,
+  faint: sabrLight.faint,
+  border: sabrLight.border,
+  controlBorder: sabrLight.controlBorder,
+  primary: sabrLight.primary,
+  primarySoft: sabrLight.primarySoft,
+  onPrimary: sabrLight.onPrimary,
+  onSecondary: sabrLight.onSecondary,
+  amber: sabrLight.highlight,
+  good: sabrLight.good,
+  goodSoft: sabrLight.goodSoft,
+  warn: sabrLight.warn,
+  warnSoft: sabrLight.warnSoft,
+  bad: sabrLight.bad,
+  badSoft: sabrLight.badSoft,
+  info: sabrLight.info,
+  infoSoft: sabrLight.infoSoft,
+  onStatus: sabrLight.onStatus,
   flame: '#B84A14',
-  ice: '#325A91',
-  hero: '#07564D',
-  rings: ['#FFFFFF', '#B8F5D9', '#F2B843'],
-  shadow: '#073D36',
-  tabBar: '#FFFFFF',
+  ice: sabrLight.info,
+  hero: sabrLight.primary,
+  rings: ['#FFFFFF', '#B8F5D9', sabrLight.highlight],
+  shadow: sabrLight.shadow,
+  tabBar: sabrLight.tabBar,
 };
 
 export const dark: Palette = {
-  dark: true,
-  bg: '#17131A',
-  card: '#211B24',
-  sunken: '#193C36',
-  text: '#F7EFF8',
-  muted: '#BFB3C2',
-  faint: '#4E4E5A',
-  border: '#3B303D',
-  controlBorder: '#897C8D',
-  primary: '#80D9C5',
-  primarySoft: '#193C36',
-  onPrimary: '#062D27',
-  onSecondary: '#CFF4E9',
-  amber: '#F2B843',
-  good: '#A9E0B9',
-  goodSoft: '#163625',
-  warn: '#F8CD74',
-  warnSoft: '#392D16',
-  bad: '#FFB4AC',
-  badSoft: '#451D21',
-  info: '#BAD4FC',
-  infoSoft: '#192D45',
-  onStatus: '#17131A',
+  dark: sabrDark.dark,
+  bg: sabrDark.bg,
+  card: sabrDark.card,
+  sunken: sabrDark.primarySoft,
+  text: sabrDark.text,
+  muted: sabrDark.muted,
+  faint: sabrDark.faint,
+  border: sabrDark.border,
+  controlBorder: sabrDark.controlBorder,
+  primary: sabrDark.primary,
+  primarySoft: sabrDark.primarySoft,
+  onPrimary: sabrDark.onPrimary,
+  onSecondary: sabrDark.onSecondary,
+  amber: sabrDark.highlight,
+  good: sabrDark.good,
+  goodSoft: sabrDark.goodSoft,
+  warn: sabrDark.warn,
+  warnSoft: sabrDark.warnSoft,
+  bad: sabrDark.bad,
+  badSoft: sabrDark.badSoft,
+  info: sabrDark.info,
+  infoSoft: sabrDark.infoSoft,
+  onStatus: sabrDark.onStatus,
   flame: '#FF8A50',
-  ice: '#BAD4FC',
-  hero: '#073D36',
-  rings: ['#FFFFFF', '#9DF0CB', '#F2B843'],
-  shadow: '#000000',
-  tabBar: '#211B24',
+  ice: sabrDark.info,
+  hero: sabrDark.iconBg,
+  rings: ['#FFFFFF', '#9DF0CB', sabrDark.highlight],
+  shadow: sabrDark.shadow,
+  tabBar: sabrDark.tabBar,
 };
 
 /** Dark mode on pure black, for OLED screens. */
 export const black: Palette = {
   ...dark,
-  bg: '#000000',
-  card: '#0E0E11',
-  sunken: '#18181D',
-  border: '#1F1F25',
-  tabBar: '#0E0E11',
+  bg: sabrBlack.bg,
+  card: sabrBlack.card,
+  sunken: sabrBlack.sunken,
+  border: sabrBlack.border,
+  tabBar: sabrBlack.tabBar,
 };
 
 export const ThemeContext = createContext<Palette>(light);
@@ -136,18 +147,32 @@ export function makeStyles<T extends Styles>(fn: (c: Palette) => T & Styles): ()
   };
 }
 
-export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32 } as const;
+export const space = {
+  1: sharedSpace[1],
+  2: sharedSpace[2],
+  3: sharedSpace[3],
+  4: sharedSpace[4],
+  5: sharedSpace[5],
+  6: sharedSpace[6],
+} as const;
 
-export const radius = { card: 16, button: 12, input: 12, chip: 12, tile: 16, sheet: 24 } as const;
+export const radius = {
+  card: sharedRadius.card,
+  button: sharedRadius.button,
+  input: sharedRadius.input,
+  chip: sharedRadius.chip,
+  tile: sharedRadius.tile,
+  sheet: sharedRadius.sheet,
+} as const;
 
-export const TOUCH_TARGET = 48;
+export const TOUCH_TARGET = sharedTouchTarget;
 
 export const type = {
-  display: { fontSize: 32, lineHeight: 36 },
-  title: { fontSize: 24, lineHeight: 30 },
-  section: { fontSize: 18, lineHeight: 24 },
-  body: { fontSize: 16, lineHeight: 24 },
-  label: { fontSize: 14, lineHeight: 20 },
+  display: sharedType.display,
+  title: sharedType.title,
+  section: sharedType.section,
+  body: sharedType.body,
+  label: sharedType.label,
 } as const;
 
 export const TABULAR = { fontVariant: ['tabular-nums'] as ['tabular-nums'] };
@@ -161,5 +186,13 @@ export const FONT = {
   black: 'Inter_900Black',
 };
 
-export const MED_COLORS = ['#07564D', '#1B623D', '#B84A14', '#9D332E', '#325A91', '#79500D', '#0D7A6E', '#5D5261'];
-
+export const MED_COLORS = [
+  sabrLight.primary,
+  sabrLight.good,
+  '#B84A14',
+  sabrLight.bad,
+  sabrLight.info,
+  sabrLight.warn,
+  '#0D7A6E',
+  sabrLight.muted,
+];

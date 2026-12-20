@@ -1,23 +1,27 @@
-# sabr.silsilalabs.com
+# Sabr website
 
-The one-page website for Sabr Health Tracker. Plain HTML, CSS and a little JavaScript, hosted on Vercel.
+Public site for Sabr Health Tracker, deployed to `sabr.silsilalabs.com` from the `website/` directory on Vercel. Built with React 19, TypeScript, Vite, and `@silsilalabs/ui` (`brand="sabr"`).
 
-- `public/`: the page, styles, fonts (Inter, SIL Open Font License, served from this site) and icons.
-- `build.mjs`: copies `public/` to `dist/` and checks that every screenshot belongs to one complete version. No fallback to old app images.
-- `public/shots/0.22.0/`: native Android dark-mode screenshots from the [v0.22.0 layout verification](https://github.com/silsilalabs/sabr-health-tracker/actions/runs/47497301471), with synthetic sample data. The website theme does not change the app screenshots. On visual releases, capture the full gallery again and update the versioned paths and gallery label together.
-- `api/latest.js`: the newest release's version and APK size, for the line under the download button.
-- `api/download.js`: `/download` redirects to the newest release's APK, whatever its file name.
+## Develop
 
-Both API routes ask GitHub on the server and are cached for 10 minutes, so the page itself never contacts GitHub. The site has no cookies, analytics or third-party requests, and its Content-Security-Policy only allows its own files.
-
-## Run it locally
-
-```bash
+```sh
 cd website
-node build.mjs
-npx serve dist        # the /download and /api routes need `npx vercel dev` instead
+npm ci
+npm run dev
 ```
 
-## Vercel settings
+## Build & verify
 
-Root directory `website`. Everything else comes from `vercel.json`.
+```sh
+cd website
+npm run build
+```
+
+`npm run build` runs `tsc --noEmit`, `vite build`, and `node build.mjs`, which checks that:
+
+- all screenshots in `src/shots.ts` exist under `dist/shots/<version>/` as one coherent versioned set,
+- bundled Inter `.woff2` font files are present,
+- `dist/index.html` declares the canonical URL `https://sabr.silsilalabs.com/`, and
+- no legacy `sabr-med-tracker`, `sabr.danishali.dev`, or `Nunito` references appear in the built assets.
+
+Serverless endpoints in `api/` (`/api/latest` and `/download` -> `/api/download`) remain unchanged.

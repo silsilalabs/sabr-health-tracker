@@ -1,3 +1,4 @@
+import { getNativePalette } from '@silsilalabs/tokens/native';
 import type { WidgetData } from './model';
 
 /** How the day is going decides the widget's colour: deep green, green when done, gold when done all on time. */
@@ -135,9 +136,17 @@ export interface Surface {
 }
 
 export function surface(dark: boolean): Surface {
-  return dark
-    ? { bg: '#211B24', text: '#F7EFF8', muted: '#BFB3C2', faint: '#4E4E5A', primary: '#80D9C5', onPrimary: '#062D27', good: '#A9E0B9', line: '#3B303D' }
-    : { bg: '#FFFFFF', text: '#251C28', muted: '#5D5261', faint: '#B9B7CC', primary: '#07564D', onPrimary: '#FDF8F0', good: '#1B623D', line: '#DED6DF' };
+  const p = getNativePalette('sabr', dark ? 'dark' : 'light');
+  return {
+    bg: p.card as Hex,
+    text: p.text as Hex,
+    muted: p.muted as Hex,
+    faint: p.faint as Hex,
+    primary: p.primary as Hex,
+    onPrimary: p.onPrimary as Hex,
+    good: p.good as Hex,
+    line: p.border as Hex,
+  };
 }
 
 export const BOLD = 'Inter_800ExtraBold';
