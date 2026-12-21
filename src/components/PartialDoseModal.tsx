@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatAmount, parseAmount, partialChoices, units } from '../domain/dose';
 import type { Medication } from '../domain/types';
-import { makeStyles, radius, useTheme } from '../theme';
+import { makeStyles, radius, space, TYPE, useTheme } from '../theme';
 import { Button, Chip, Input, Text } from './ui';
 
 /**
@@ -115,12 +115,12 @@ export function PartialDoseModal({
 }
 
 const useStyles = makeStyles((c) => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'flex-end' },
   sheet: { backgroundColor: c.card, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, padding: 20 },
-  title: { fontSize: 19, fontWeight: '900', color: c.text },
+  title: { ...TYPE.section, fontWeight: '700', color: c.text },
   sub: { fontSize: 14, fontWeight: '600', color: c.muted, marginTop: 3, marginBottom: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
-  label: { fontSize: 13, fontWeight: '800', color: c.muted, marginBottom: 8 },
+  label: { ...TYPE.label, fontWeight: '600', color: c.text, marginBottom: space[2] },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   err: { fontSize: 13, fontWeight: '700', marginTop: 6 },
   cancel: { alignItems: 'center', paddingVertical: 14, marginTop: 6 },

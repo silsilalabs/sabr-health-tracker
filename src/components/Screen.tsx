@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, useTheme } from '../theme';
+import { makeStyles, TYPE, useTheme } from '../theme';
 import { PressableScale, Text } from './ui';
 
 export function Screen({
@@ -67,7 +67,7 @@ function SettingsButton() {
 const useStyles = makeStyles((c) => ({
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 12 },
   subtitle: { fontSize: 14, lineHeight: 20, fontWeight: '600', color: c.muted },
-  title: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: c.text, letterSpacing: -0.4 },
+  title: { ...TYPE.title, fontWeight: '700', color: c.text, letterSpacing: -0.24 },
   round: {
     width: 48,
     height: 48,

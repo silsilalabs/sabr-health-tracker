@@ -259,7 +259,7 @@ export default function BackupScreen() {
                       <Button title="Restore" small kind="secondary" onPress={() => pickDriveBackup(b)} disabled={!!busy} />
                     </View>
                   ))}
-                  <Button title="Close" small kind="ghost" onPress={() => setDriveList(null)} style={{ alignSelf: 'flex-start' }} />
+                  <Button title="Close" small kind="text" onPress={() => setDriveList(null)} style={{ alignSelf: 'flex-start' }} />
                 </View>
               ) : (
                 <Button
@@ -292,7 +292,7 @@ export default function BackupScreen() {
                   <Text style={st.label}>Connected</Text>
                   <Text style={st.hint}>{drive}</Text>
                 </View>
-                <Button title="Disconnect" small kind="ghost" onPress={disconnect} disabled={!!busy} />
+                <Button title="Disconnect" small kind="text" onPress={disconnect} disabled={!!busy} />
               </View>
             ) : (
               <Button

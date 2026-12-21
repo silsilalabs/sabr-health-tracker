@@ -10,7 +10,7 @@
     "@expo/vector-icons": "^15.1.1",
     "@react-native-community/datetimepicker": "^9.2.1",
     "@react-native-google-signin/google-signin": "^17.0.0",
-    "@silsilalabs/tokens": "1.0.0-beta.0",
+    "@silsilalabs/tokens": "1.0.0-beta.1",
     "expo": "~58.1.2",
     "expo-application": "~58.1.2",
     "expo-background-task": "~58.0.14",

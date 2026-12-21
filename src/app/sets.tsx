@@ -124,7 +124,7 @@ export default function SetsScreen() {
           <Button title="Cancel" kind="secondary" onPress={() => setEditing(null)} style={{ flexGrow: 1 }} />
           <Button title="Save" onPress={save} style={{ flexGrow: 1 }} />
         </View>
-        {!isNew ? <Button title="Remove schedule" kind="ghost" onPress={() => remove(editing)} style={{ marginTop: 8 }} /> : null}
+        {!isNew ? <Button title="Remove schedule" kind="text" onPress={() => remove(editing)} style={{ marginTop: 8 }} /> : null}
       </PageScroll>
     );
   }

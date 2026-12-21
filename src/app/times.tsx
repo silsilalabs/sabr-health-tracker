@@ -54,7 +54,7 @@ export default function TimesScreen() {
           <View style={{ marginTop: 6 }}>
             <Text style={st.hint}>Home time zone: {settings.homeTimeZone ?? 'not set'}</Text>
             {phoneZone && phoneZone !== settings.homeTimeZone ? (
-              <Button title={`Use ${phoneZone} as home`} kind="ghost" small onPress={() => update({ homeTimeZone: phoneZone })} style={{ alignSelf: 'flex-start' }} />
+              <Button title={`Use ${phoneZone} as home`} kind="text" small onPress={() => update({ homeTimeZone: phoneZone })} style={{ alignSelf: 'flex-start' }} />
             ) : null}
           </View>
         ) : null}

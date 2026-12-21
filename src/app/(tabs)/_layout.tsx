@@ -30,7 +30,7 @@ export default function TabsLayout() {
         animation: 'none',
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.muted,
-        tabBarLabelStyle: { fontFamily: FONT.bold, fontSize: 11 },
+        tabBarLabelStyle: { fontFamily: FONT.semibold, fontSize: 12 },
         tabBarAllowFontScaling: true,
         tabBarLabelPosition: 'below-icon',
         tabBarStyle: {

@@ -119,7 +119,7 @@ export default function SyncScreen() {
               <>
                 <Text style={st.label}>{session.email}</Text>
                 <Text style={st.hint}>{sync.isSabrServer(session.server) ? 'Sabr server' : session.server}</Text>
-                <Button title="Sign out" kind="ghost" small onPress={signOut} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+                <Button title="Sign out" kind="text" small onPress={signOut} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
               </>
             ) : (
               <>
@@ -149,7 +149,7 @@ export default function SyncScreen() {
                   <Button title="Create account" kind="secondary" onPress={() => connect(true)} disabled={!!busy} style={{ flexGrow: 1 }} />
                 </View>
                 {where === 'own' ? (
-                  <Button title="How to set up a server" kind="ghost" small onPress={() => Linking.openURL(SERVER_GUIDE)} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+                  <Button title="How to set up a server" kind="text" small onPress={() => Linking.openURL(SERVER_GUIDE)} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
                 ) : null}
               </>
             )}
@@ -258,7 +258,7 @@ export default function SyncScreen() {
                       />
                       <Button
                         title="Stop old codes working"
-                        kind="ghost"
+                        kind="text"
                         small
                         onPress={() =>
                           popup('Make a new code?', 'Anyone following you with the old code stops seeing your doses.', [

@@ -200,7 +200,7 @@ function BadgeCelebration({
 }
 
 const useStyles = makeStyles((c) => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.58)', justifyContent: 'center', padding: 24 },
+  backdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 24 },
   card: {
     backgroundColor: c.card,
     borderRadius: radius.card + 4,

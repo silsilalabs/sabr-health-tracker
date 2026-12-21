@@ -6,6 +6,10 @@ import { trackedFrom } from './progress';
 import { describeSchedule, dosesOn, dueAt, punctuality } from './schedule';
 import { bpStats, formatReading, readingLevelLabel, sugarStats, timingLabel, formatSugar, type SugarUnit } from './checks';
 import type { DayNote, DoseLog, Medication, Reading } from './types';
+import { getNativePalette } from '@silsilalabs/tokens/native';
+
+// The printed report always uses Sabr's light palette from the shared design system.
+const INK = getNativePalette('sabr', 'light');
 
 export interface MedReport {
   id: string;
@@ -221,17 +225,17 @@ export function reportHtml(
     .join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   @page { size: A4; margin: 16mm; }
-  body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: #251C28; font-size: 11pt; }
-  h1 { font-size: 20pt; margin: 0 0 2pt; } h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid #DED6DF; padding-bottom: 3pt; }
-  .muted, .sub { color: #5D5261; } .sub { font-size: 9pt; }
-  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 5pt 4pt; border-bottom: 1px solid #DED6DF; vertical-align: top; }
-  th { font-size: 9pt; color: #5D5261; font-weight: 600; } .n { text-align: right; font-variant-numeric: tabular-nums; } .bad { color: #9D332E; font-weight: 700; }
-  .totals { display: flex; gap: 10pt; margin-top: 8pt; } .tile { flex: 1; background: #FBF7F1; border: 1px solid #DED6DF; border-radius: 8pt; padding: 8pt; }
-  .tile b { font-size: 16pt; display: block; font-variant-numeric: tabular-nums; color: #07564D; }
-  .grid { display: flex; flex-wrap: wrap; gap: 3pt; } .cell { width: 18pt; height: 18pt; border-radius: 4pt; font-size: 7pt; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; color: #FDF8F0; }
-  .ok { background: #1B623D; } .part { background: #79500D; } .miss { background: #9D332E; } .none { background: #FBF7F1; border: 1px solid #DED6DF; color: #5D5261; }
+  body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: ${INK.text}; font-size: 11pt; }
+  h1 { font-size: 20pt; margin: 0 0 2pt; } h2 { font-size: 13pt; margin: 18pt 0 6pt; border-bottom: 1px solid ${INK.line}; padding-bottom: 3pt; }
+  .muted, .sub { color: ${INK.muted}; } .sub { font-size: 9pt; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 5pt 4pt; border-bottom: 1px solid ${INK.line}; vertical-align: top; }
+  th { font-size: 9pt; color: ${INK.muted}; font-weight: 600; } .n { text-align: right; font-variant-numeric: tabular-nums; } .bad { color: ${INK.dangerFg}; font-weight: 700; }
+  .totals { display: flex; gap: 10pt; margin-top: 8pt; } .tile { flex: 1; background: ${INK.canvas}; border: 1px solid ${INK.line}; border-radius: 8pt; padding: 8pt; }
+  .tile b { font-size: 16pt; display: block; font-variant-numeric: tabular-nums; color: ${INK.primary}; }
+  .grid { display: flex; flex-wrap: wrap; gap: 3pt; } .cell { width: 18pt; height: 18pt; border-radius: 4pt; font-size: 7pt; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; color: ${INK.onStatus}; }
+  .ok { background: ${INK.successSolid}; } .part { background: ${INK.warningFg}; } .miss { background: ${INK.dangerSolid}; } .none { background: ${INK.canvas}; border: 1px solid ${INK.line}; color: ${INK.muted}; }
   .legend span { display: inline-block; width: 9pt; height: 9pt; border-radius: 2pt; margin: 0 3pt 0 10pt; vertical-align: middle; }
-  footer { margin-top: 20pt; font-size: 8.5pt; color: #5D5261; }
+  footer { margin-top: 20pt; font-size: 8.5pt; color: ${INK.muted}; }
   </style></head><body>
   <h1>Medication report</h1>
   <div class="muted">${opts.patient ? `${esc(opts.patient)} · ` : ''}${range} (${r.days} days)</div>

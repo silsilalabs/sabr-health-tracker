@@ -549,7 +549,7 @@ function MedEditor() {
                         <TimeButton value={t} onChange={(v) => update({ ...rule, times: rule.times.map((x, j) => (j === ti ? v : x)) })} />
                       </View>
                     ))}
-                    <Button title="Remove these days" kind="ghost" small onPress={() => setDayTimes(dayTimes.filter((_, j) => j !== ri))} style={{ alignSelf: 'flex-start' }} />
+                    <Button title="Remove these days" kind="text" small onPress={() => setDayTimes(dayTimes.filter((_, j) => j !== ri))} style={{ alignSelf: 'flex-start' }} />
                   </View>
                 );
               })}
@@ -642,7 +642,7 @@ function MedEditor() {
                 if (uri) setPhoto(uri);
               }}
             />
-            {photo ? <Button title="Remove photo" kind="ghost" small onPress={() => setPhoto(null)} /> : null}
+            {photo ? <Button title="Remove photo" kind="text" small onPress={() => setPhoto(null)} /> : null}
           </View>
           <Text style={[st.hint, { marginBottom: 14 }]}>The photo stays on this phone. It shows on Today so pills are easy to tell apart.</Text>
           {hasShape(form) ? (
