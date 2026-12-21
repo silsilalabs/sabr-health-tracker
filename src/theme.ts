@@ -31,6 +31,9 @@ export interface Palette {
   warnSoft: string;
   bad: string;
   badSoft: string;
+  /** Filled destructive buttons, and the text on them. */
+  dangerSolid: string;
+  onDanger: string;
   info: string;
   infoSoft: string;
   /** Accessible text/icon colour placed on filled status badges (good, warn, bad, ice, flame). */
@@ -42,6 +45,8 @@ export interface Palette {
   /** Today's three rings: doses, on time, this week. */
   rings: [string, string, string];
   shadow: string;
+  /** Dimmed backdrop behind sheets and popups. */
+  scrim: string;
   tabBar: string;
 }
 
@@ -70,6 +75,8 @@ export const light: Palette = {
   warnSoft: sabrLight.warnSoft,
   bad: sabrLight.bad,
   badSoft: sabrLight.badSoft,
+  dangerSolid: sabrLight.dangerSolid,
+  onDanger: sabrLight.onDanger,
   info: sabrLight.info,
   infoSoft: sabrLight.infoSoft,
   onStatus: sabrLight.onStatus,
@@ -78,6 +85,7 @@ export const light: Palette = {
   hero: sabrLight.primary,
   rings: ['#FFFFFF', '#B8F5D9', sabrLight.highlight],
   shadow: sabrLight.shadow,
+  scrim: sabrLight.scrim,
   tabBar: sabrLight.tabBar,
 };
 
@@ -102,6 +110,8 @@ export const dark: Palette = {
   warnSoft: sabrDark.warnSoft,
   bad: sabrDark.bad,
   badSoft: sabrDark.badSoft,
+  dangerSolid: sabrDark.dangerSolid,
+  onDanger: sabrDark.onDanger,
   info: sabrDark.info,
   infoSoft: sabrDark.infoSoft,
   onStatus: sabrDark.onStatus,
@@ -110,6 +120,7 @@ export const dark: Palette = {
   hero: sabrDark.iconBg,
   rings: ['#FFFFFF', '#9DF0CB', sabrDark.highlight],
   shadow: sabrDark.shadow,
+  scrim: sabrDark.scrim,
   tabBar: sabrDark.tabBar,
 };
 
@@ -120,6 +131,7 @@ export const black: Palette = {
   card: sabrBlack.card,
   sunken: sabrBlack.sunken,
   border: sabrBlack.border,
+  scrim: sabrBlack.scrim,
   tabBar: sabrBlack.tabBar,
 };
 
@@ -163,6 +175,7 @@ export const radius = {
   chip: sharedRadius.chip,
   tile: sharedRadius.tile,
   sheet: sharedRadius.sheet,
+  pill: sharedRadius.pill,
 } as const;
 
 export const TOUCH_TARGET = sharedTouchTarget;
@@ -173,7 +186,11 @@ export const type = {
   section: sharedType.section,
   body: sharedType.body,
   label: sharedType.label,
+  caption: sharedType.caption,
 } as const;
+
+/** The same type scale under a name that reads clearly in imports. */
+export const TYPE = type;
 
 export const TABULAR = { fontVariant: ['tabular-nums'] as ['tabular-nums'] };
 

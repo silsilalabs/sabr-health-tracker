@@ -44,5 +44,6 @@ EAS (`npx eas-cli@latest build`) is optional. Consider it later for store releas
 ## Silsila Labs design system
 
 - Shared colours, spacing, radii, typography, and touch targets for the React Native app (`src/theme.ts`, `src/widget/theme.ts`) come from `@silsilalabs/tokens/native` (`getNativePalette('sabr', 'light' | 'dark' | 'black')`).
+- The app's shared components in `src/components/ui.tsx` (Button, Card, Chip, Field, Input, Select, ActionSheet, SectionTitle) are React Native versions of `@silsilalabs/ui` components. Keep their sizes, borders, weights and colour roles in step with the library's CSS (`packages/ui/src/styles` in `silsilalabs/ui`); Button kinds use the library's names, so `ghost` is outlined and `text` is a bare text button.
 - The public site in `website/` is a React + Vite app consuming `@silsilalabs/ui` (`brand="sabr"`).
 - Use the [Sabr screen references and interaction specs](https://github.com/silsilalabs/ui/blob/main/docs/references/sabr.md) in `silsilalabs/ui`. Keep the phone, Watch, and public website scopes distinct. Confirm actual behavior against this product repository.

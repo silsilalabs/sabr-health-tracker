@@ -93,7 +93,7 @@ const reliable: SettingItem[] = [
     hint: "Android's own page for Sabr: permissions, storage and notification channels.",
     keywords: ['android', 'system', 'permissions', 'storage', 'channels', 'sound'],
     advanced: true,
-    Component: () => <Button title="Open system app settings" kind="ghost" onPress={openAppSettings} />,
+    Component: () => <Button title="Open system app settings" kind="text" onPress={openAppSettings} />,
   },
 ];
 

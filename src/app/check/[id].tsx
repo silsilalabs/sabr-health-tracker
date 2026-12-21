@@ -142,7 +142,7 @@ export default function CheckEditor() {
                 </Card>
               </PressableScale>
             ))}
-            <Button title="Set my own times instead" kind="ghost" onPress={() => setCustom(true)} />
+            <Button title="Set my own times instead" kind="text" onPress={() => setCustom(true)} />
           </>
         ) : (
           <>
@@ -221,7 +221,7 @@ export default function CheckEditor() {
                 <Button title="Delete" kind="danger" onPress={remove} style={{ flexGrow: 1 }} />
               </View>
             ) : firstOfType ? (
-              <Button title="Back to the plans" kind="ghost" onPress={() => setCustom(false)} />
+              <Button title="Back to the plans" kind="text" onPress={() => setCustom(false)} />
             ) : null}
           </>
         )}
@@ -255,7 +255,7 @@ function ReadingsCard({
         {sugar && sugar.count > 0 ? <Stat label="In range" value={`${sugar.inRange} of ${sugar.count}`} /> : null}
         {bp?.systolic != null ? <Stat label={leftOut ? 'Average without day 1' : 'Average'} value={`${bp.systolic}/${bp.diastolic}`} /> : null}
       </View>
-      <Button title="See all readings" kind="ghost" small onPress={() => router.push({ pathname: '/readings', params: { type } })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
+      <Button title="See all readings" kind="text" small onPress={() => router.push({ pathname: '/readings', params: { type } })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
     </Card>
   );
 }

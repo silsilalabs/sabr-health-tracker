@@ -126,7 +126,7 @@ export default function RoutinesScreen() {
           <Button title="Cancel" kind="secondary" onPress={() => setEditing(null)} style={{ flexGrow: 1 }} />
           <Button title="Save" onPress={save} style={{ flexGrow: 1 }} />
         </View>
-        {editing.original ? <Button title="Remove routine" kind="ghost" onPress={() => remove(editing.original!)} style={{ marginTop: 8 }} /> : null}
+        {editing.original ? <Button title="Remove routine" kind="text" onPress={() => remove(editing.original!)} style={{ marginTop: 8 }} /> : null}
       </PageScroll>
     );
   }

@@ -113,7 +113,7 @@ export default function SetupScreen() {
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 20, paddingHorizontal: 20, paddingBottom: 24 }}>
         <View style={s.topRow}>
           <Text style={s.stepCount}>{steps.length > 2 ? `Step ${i + 1} of ${steps.length}` : 'One more thing'}</Text>
-          {!last ? <Button title="Skip setup" kind="ghost" small onPress={skipAll} /> : null}
+          {!last ? <Button title="Skip setup" kind="text" small onPress={skipAll} /> : null}
         </View>
 
         {step === 'welcome' ? (
@@ -125,7 +125,7 @@ export default function SetupScreen() {
               <Point icon="eye-off-outline" text="Reminders say 'your medicine', not its name, until you choose otherwise." />
               <Point icon="options-outline" text="Features you don't pick stay off and out of the way." />
             </Card>
-            {fresh ? <Button title="Restore a backup instead" kind="ghost" onPress={() => router.push('/backup')} /> : null}
+            {fresh ? <Button title="Restore a backup instead" kind="text" onPress={() => router.push('/backup')} /> : null}
           </>
         ) : null}
 
@@ -228,7 +228,7 @@ export default function SetupScreen() {
           fresh && profile.medsPerDay !== 'none' ? (
             <>
               <Button title="Add my medicines" onPress={() => finish('addMed')} />
-              <Button title="Skip, I'll add them later" kind="ghost" onPress={() => finish('today')} />
+              <Button title="Skip, I'll add them later" kind="text" onPress={() => finish('today')} />
             </>
           ) : (
             <Button title="Done" onPress={() => finish('today')} />

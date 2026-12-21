@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
-import { FONT, makeStyles, radius, useTheme } from '../theme';
+import { FONT, makeStyles, radius, space, TOUCH_TARGET, TYPE, useTheme } from '../theme';
 
 const FAMILY: Record<string, string> = {
   normal: FONT.regular,
@@ -32,6 +32,9 @@ const FAMILY: Record<string, string> = {
   '800': FONT.extrabold,
   '900': FONT.black,
 };
+
+// The shared components below follow @silsilalabs/ui's specs (sizes, borders, weights and
+// colour roles), rebuilt for React Native and fed by the same tokens through ../theme.
 
 /** Text in the app font. fontWeight picks the matching Inter weight. */
 export function Text({ style, ...props }: TextProps) {
@@ -45,7 +48,7 @@ export function Text({ style, ...props }: TextProps) {
 export function PressableScale({
   children,
   style,
-  scaleTo = 0.96,
+  scaleTo = 0.97,
   haptic,
   onPress,
   ...props
@@ -134,7 +137,8 @@ export function Button({
 }: {
   title: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  /** As in @silsilalabs/ui: ghost is outlined, text is a bare link-style button. */
+  kind?: 'primary' | 'secondary' | 'danger' | 'ghost' | 'text';
   small?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -142,17 +146,29 @@ export function Button({
 }) {
   const c = useTheme();
   const s = useStyles();
-  const bg = { primary: c.primary, secondary: c.primarySoft, danger: c.badSoft, ghost: 'transparent' }[kind];
-  const fg = { primary: c.onPrimary, secondary: c.onSecondary, danger: c.bad, ghost: c.primary }[kind];
+  const look = {
+    primary: { bg: c.primary, fg: c.onPrimary, line: c.primary },
+    secondary: { bg: c.primarySoft, fg: c.onSecondary, line: withAlpha(c.primary, 0.24) },
+    danger: { bg: c.dangerSolid, fg: c.onDanger, line: c.dangerSolid },
+    ghost: { bg: c.card, fg: c.text, line: c.controlBorder },
+    text: { bg: 'transparent', fg: c.primary, line: 'transparent' },
+  }[kind];
   return (
     <PressableScale
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}
-      style={[s.button, small && s.buttonSmall, { backgroundColor: bg, opacity: disabled ? 0.45 : 1 }, style]}
+      style={[
+        s.button,
+        small && s.buttonSmall,
+        kind === 'text' && s.buttonText_,
+        { backgroundColor: look.bg, borderColor: look.line, opacity: disabled ? 0.52 : 1 },
+        style,
+      ]}
     >
       {icon}
-      <Text style={[s.buttonText, small && s.buttonTextSmall, { color: fg }]}>{title}</Text>
+      <Text style={[s.buttonText, small && s.buttonTextSmall, { color: look.fg }]}>{title}</Text>
     </PressableScale>
   );
 }
@@ -161,8 +177,15 @@ export function Chip({ label, selected, onPress, color }: { label: string; selec
   const c = useTheme();
   const s = useStyles();
   return (
-    <PressableScale onPress={onPress} haptic style={[s.chip, selected && { backgroundColor: color ?? c.primary, borderColor: color ?? c.primary }]}>
-      <Text style={[s.chipText, selected && { color: c.onPrimary, fontWeight: '700' }]}>{label}</Text>
+    <PressableScale
+      onPress={onPress}
+      haptic
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      hitSlop={{ top: 4, bottom: 4 }}
+      style={[s.chip, selected && { backgroundColor: color ?? c.primary, borderColor: color ?? c.primary }]}
+    >
+      <Text style={[s.chipText, selected && { color: c.onPrimary }]}>{label}</Text>
     </PressableScale>
   );
 }
@@ -213,8 +236,8 @@ export function Select<T extends string>({
                     style={[s.option, on && { backgroundColor: c.primarySoft }]}
                   >
                     {o.icon}
-                    <Text style={[s.optionText, on && { color: c.primary, fontWeight: '800' }]}>{o.label}</Text>
-                    {on ? <Ionicons name="checkmark" size={20} color={c.primary} /> : null}
+                    <Text style={[s.optionText, on && { color: c.onSecondary, fontWeight: '600' }]}>{o.label}</Text>
+                    {on ? <Ionicons name="checkmark" size={20} color={c.onSecondary} /> : null}
                   </Pressable>
                 );
               })}
@@ -390,62 +413,88 @@ export function FadeIn({ children, style }: { children: ReactNode; delay?: numbe
   return <View style={style}>{children}</View>;
 }
 
+/** #RRGGBB plus an opacity, as #RRGGBBAA. */
+function withAlpha(hex: string, alpha: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  return hex + Math.round(alpha * 255).toString(16).padStart(2, '0').toUpperCase();
+}
+
 const useStyles = makeStyles((c) => ({
   card: {
     backgroundColor: c.card,
     borderRadius: radius.card,
     padding: 16,
     marginBottom: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: c.border,
   },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10, paddingHorizontal: 4 },
-  sectionTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: c.text },
+  sectionTitle: { ...TYPE.section, fontWeight: '600', color: c.text },
   button: {
     flexDirection: 'row',
-    gap: 8,
-    minHeight: 48,
-    paddingVertical: 12,
-    paddingHorizontal: 22,
+    gap: space[2],
+    minHeight: TOUCH_TARGET,
+    paddingVertical: space[2],
+    paddingHorizontal: space[5],
     borderRadius: radius.button,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSmall: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.button },
-  buttonText: { fontSize: 16, lineHeight: 24, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
-  buttonTextSmall: { fontSize: 14, lineHeight: 20 },
+  buttonSmall: { paddingHorizontal: space[4] },
+  buttonText_: { paddingHorizontal: space[2] },
+  buttonText: { ...TYPE.body, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
+  buttonTextSmall: { ...TYPE.label },
   chip: {
-    minHeight: 48, justifyContent: 'center',
-    paddingVertical: 9,
-    paddingHorizontal: 15,
-    borderRadius: radius.chip,
-    borderWidth: 1.5,
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingVertical: space[1],
+    paddingHorizontal: space[4],
+    borderRadius: radius.pill,
+    borderWidth: 1,
     borderColor: c.controlBorder,
     backgroundColor: c.card,
-    marginRight: 8,
-    marginBottom: 8,
+    marginRight: space[2],
+    marginBottom: space[2],
   },
-  chipText: { fontSize: 14, lineHeight: 20, color: c.text, fontWeight: '600' },
-  field: { marginBottom: 16 },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: '700', color: c.text, marginBottom: 8, marginLeft: 4 },
-  hint: { fontSize: 13, lineHeight: 18, color: c.muted, marginTop: 6, marginLeft: 4 },
+  chipText: { ...TYPE.label, color: c.text, fontWeight: '500' },
+  field: { marginBottom: space[4] },
+  label: { ...TYPE.label, fontWeight: '600', color: c.text, marginBottom: space[2] },
+  hint: { ...TYPE.caption, color: c.muted, marginTop: space[2] },
   input: {
-    minHeight: 48,
-    borderWidth: 1.5,
+    minHeight: TOUCH_TARGET,
+    borderWidth: 1,
     borderColor: c.controlBorder,
     borderRadius: radius.input,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    fontSize: 16,
+    paddingHorizontal: space[3],
+    paddingVertical: space[2],
+    fontSize: TYPE.body.fontSize,
     color: c.text,
-    backgroundColor: c.card,
-    fontFamily: FONT.semibold,
+    backgroundColor: c.bg,
+    fontFamily: FONT.regular,
   },
-  select: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  selectText: { flex: 1, fontSize: 16, lineHeight: 24, fontWeight: '700', color: c.text },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: c.card, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, padding: 16, maxHeight: '90%' },
-  sheetTitle: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: c.text, marginBottom: 10, marginLeft: 8 },
-  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: radius.button },
-  optionText: { flex: 1, fontSize: 16, lineHeight: 24, fontWeight: '600', color: c.text },
+  select: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  selectText: { flex: 1, ...TYPE.body, color: c.text },
+  backdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: c.card,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: c.border,
+    padding: space[4],
+    maxHeight: '90%',
+  },
+  sheetTitle: { ...TYPE.section, fontWeight: '600', color: c.text, marginBottom: space[3], marginLeft: space[3] },
+  option: {
+    minHeight: TOUCH_TARGET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingVertical: space[2],
+    paddingHorizontal: space[3],
+    borderRadius: space[2],
+  },
+  optionText: { flex: 1, ...TYPE.body, color: c.text },
 }));

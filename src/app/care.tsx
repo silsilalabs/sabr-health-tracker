@@ -67,7 +67,7 @@ export default function CareScreen() {
           <CareCard person={p} graceMinutes={care.graceMinutes} />
           <Button
             title="Stop following"
-            kind="ghost"
+            kind="text"
             small
             style={{ alignSelf: 'flex-end' }}
             onPress={() =>

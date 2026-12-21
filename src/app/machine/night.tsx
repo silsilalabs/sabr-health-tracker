@@ -108,7 +108,7 @@ function OptionalTime({ value, onChange }: { value: TimeOfDay | null; onChange: 
   return (
     <View style={{ gap: 6 }}>
       <TimeButton value={value} onChange={onChange} />
-      <Button title="Clear" kind="ghost" small onPress={() => onChange(null)} />
+      <Button title="Clear" kind="text" small onPress={() => onChange(null)} />
     </View>
   );
 }

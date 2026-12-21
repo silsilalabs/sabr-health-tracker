@@ -83,7 +83,7 @@ export function NoteCard({ date, title = 'How are you feeling?' }: { date: DateK
         </View>
         <View style={s.actions}>
           <Button title="Change" kind="secondary" small onPress={() => setEditing(true)} style={{ flexGrow: 1 }} />
-          <Button title="Mood trend" kind="ghost" small onPress={() => router.push('/mood')} style={{ flexGrow: 1 }} />
+          <Button title="Mood trend" kind="text" small onPress={() => router.push('/mood')} style={{ flexGrow: 1 }} />
         </View>
       </Card>
     );

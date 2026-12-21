@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { makeStyles, radius } from '../theme';
+import { makeStyles, radius, space, TYPE } from '../theme';
 import { Button, Text } from './ui';
 
 export interface PopupButton {
@@ -91,7 +91,7 @@ export function PopupHost() {
                 key={`${b.text}-${i}`}
                 title={b.text}
                 small
-                kind={b.style === 'destructive' ? 'danger' : b === main ? 'primary' : b.style === 'cancel' ? 'ghost' : 'secondary'}
+                kind={b.style === 'destructive' ? 'danger' : b === main ? 'primary' : b.style === 'cancel' ? 'text' : 'secondary'}
                 onPress={() => close(p, b)}
                 style={stacked ? { alignSelf: 'stretch' } : { flexGrow: 1 }}
               />
@@ -104,20 +104,20 @@ export function PopupHost() {
 }
 
 const useStyles = makeStyles((c) => ({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 },
+  backdrop: { flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 24 },
   card: {
     backgroundColor: c.card,
     borderRadius: radius.card,
-    padding: 22,
+    padding: space[5],
     maxHeight: '80%',
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-    borderWidth: c.dark ? 1 : 0,
+    borderWidth: 1,
     borderColor: c.border,
   },
-  title: { fontSize: 20, fontWeight: '900', color: c.text, letterSpacing: -0.2 },
-  message: { fontSize: 15, fontWeight: '600', color: c.muted, marginTop: 8, lineHeight: 21 },
-  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 },
+  title: { ...TYPE.section, fontWeight: '700', color: c.text },
+  message: { ...TYPE.body, color: c.muted, marginTop: space[2] },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[5] },
   stacked: { flexDirection: 'column' },
 }));
