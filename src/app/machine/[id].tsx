@@ -287,5 +287,5 @@ const useStyles = makeStyles((c) => ({
   due: { fontSize: 13, fontWeight: '800', marginTop: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   swatch: { width: 38, height: 38, borderRadius: 19, marginRight: 10, marginBottom: 8, alignItems: 'center', justifyContent: 'center' },
-  swatchOn: { borderWidth: 3, borderColor: c.card, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 3 },
+  swatchOn: { borderWidth: 3, borderColor: c.card, ...c.shadows.md },
 }));

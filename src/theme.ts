@@ -3,6 +3,9 @@ import { StyleSheet } from 'react-native';
 import {
   getNativePalette,
   radius as sharedRadius,
+  shadows as sharedShadows,
+  TABULAR as sharedTabular,
+  type NativeShadows,
   space as sharedSpace,
   TOUCH_TARGET as sharedTouchTarget,
   type as sharedType,
@@ -45,6 +48,8 @@ export interface Palette {
   /** Today's three rings: doses, on time, this week. */
   rings: [string, string, string];
   shadow: string;
+  /** The library's raised-surface shadows (iOS shadow props plus Android elevation). */
+  shadows: NativeShadows;
   /** Dimmed backdrop behind sheets and popups. */
   scrim: string;
   tabBar: string;
@@ -85,6 +90,7 @@ export const light: Palette = {
   hero: sabrLight.primary,
   rings: ['#FFFFFF', '#B8F5D9', sabrLight.highlight],
   shadow: sabrLight.shadow,
+  shadows: sharedShadows.light,
   scrim: sabrLight.scrim,
   tabBar: sabrLight.tabBar,
 };
@@ -120,6 +126,7 @@ export const dark: Palette = {
   hero: sabrDark.iconBg,
   rings: ['#FFFFFF', '#9DF0CB', sabrDark.highlight],
   shadow: sabrDark.shadow,
+  shadows: sharedShadows.dark,
   scrim: sabrDark.scrim,
   tabBar: sabrDark.tabBar,
 };
@@ -133,6 +140,7 @@ export const black: Palette = {
   border: sabrBlack.border,
   scrim: sabrBlack.scrim,
   tabBar: sabrBlack.tabBar,
+  shadows: sharedShadows.black,
 };
 
 export const ThemeContext = createContext<Palette>(light);
@@ -192,7 +200,7 @@ export const type = {
 /** The same type scale under a name that reads clearly in imports. */
 export const TYPE = type;
 
-export const TABULAR = { fontVariant: ['tabular-nums'] as ['tabular-nums'] };
+export const TABULAR = sharedTabular;
 
 export const FONT = {
   regular: 'Inter_400Regular',

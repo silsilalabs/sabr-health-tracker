@@ -742,7 +742,7 @@ const useStyles = makeStyles((c) => ({
   inlineText: { fontSize: 15, color: c.text, fontWeight: '600' },
   small: { width: 76, textAlign: 'center', marginBottom: 8 },
   swatch: { width: 38, height: 38, borderRadius: 19, marginRight: 10, marginBottom: 8, alignItems: 'center', justifyContent: 'center' },
-  swatchOn: { borderWidth: 3, borderColor: c.card, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 6, elevation: 3 },
+  swatchOn: { borderWidth: 3, borderColor: c.card, ...c.shadows.md },
   timeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   pickerBtn: {
     flexDirection: 'row',
