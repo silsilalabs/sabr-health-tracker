@@ -14,6 +14,7 @@ export type FeatureId =
   | 'machines'
   | 'sugarChecks'
   | 'bpChecks'
+  | 'measurements'
   | 'mood'
   | 'healthData'
   | 'fasting'
@@ -63,6 +64,7 @@ export const DEFAULT_FEATURES: FeatureFlags = {
   machines: false,
   sugarChecks: false,
   bpChecks: false,
+  measurements: false,
   mood: false,
   healthData: false,
   fasting: false,
@@ -120,6 +122,15 @@ export const FEATURES: FeatureInfo[] = [
     icon: 'heart-outline',
     question: 'Remind me to check my blood pressure',
     keywords: ['bp', 'hypertension', 'pressure', 'reading'],
+    available: true,
+  },
+  {
+    id: 'measurements',
+    title: 'Measurements',
+    hint: 'Log weight, body fat, waist, temperature, blood oxygen, pulse, breathing rate and peak flow from the Health tab.',
+    icon: 'scale-outline',
+    question: 'I want to log my weight, temperature and other measurements',
+    keywords: ['weight', 'bmi', 'scale', 'body fat', 'waist', 'temperature', 'fever', 'oxygen', 'spo2', 'pulse', 'breathing', 'respiratory', 'peak flow', 'asthma', 'reading'],
     available: true,
   },
   {
@@ -230,6 +241,7 @@ export interface InUse {
   hasMachines: boolean;
   hasSugarChecks?: boolean;
   hasBpChecks?: boolean;
+  hasMeasurements?: boolean;
   hasMoodNotes: boolean;
   healthConnect: boolean;
   ramadan: boolean;
@@ -245,6 +257,7 @@ export function featuresInUse(u: InUse): FeatureFlags {
     machines: u.hasMachines,
     sugarChecks: !!u.hasSugarChecks,
     bpChecks: !!u.hasBpChecks,
+    measurements: !!u.hasMeasurements,
     mood: u.hasMoodNotes,
     healthData: u.healthConnect,
     fasting: u.ramadan,

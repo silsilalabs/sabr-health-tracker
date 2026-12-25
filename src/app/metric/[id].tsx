@@ -8,10 +8,12 @@ import { SleepTrendCard } from '../../components/SleepTrendCard';
 import { useRowStyles } from '../../components/ToggleRow';
 import { Button, Card, PressableScale, SectionTitle, Text } from '../../components/ui';
 import {
+  chartFloor,
   coverageText,
   dailySeries,
   formatMetric,
   formatStat,
+  isReadingMetric,
   metricInfo,
   metricPoints,
   metricUnit,
@@ -25,7 +27,9 @@ import {
   type MetricId,
   type StatKind,
 } from '../../domain/dashboard';
+import { readingLevelLabel } from '../../domain/checks';
 import { formatTime, timeFromDate, type DateKey } from '../../domain/dates';
+import { isMeasure, measureInfo } from '../../domain/measures';
 import { healthReadOn, metricShown, nightlyMachine, useDashboardData } from '../../hooks/useDashboard';
 import { useMeds, useProgress, useSettings } from '../../hooks/useData';
 import { makeStyles, useTheme } from '../../theme';
@@ -50,7 +54,7 @@ function MetricPage({ id }: { id: MetricId }) {
   const { data, healthLoaded } = useDashboardData(from, to);
   const info = metricInfo(id);
   const color = metricColor(c, info.color);
-  const opts = { sugarUnit: settings.sugarUnit };
+  const opts = { sugarUnit: settings.sugarUnit, bodyUnits: settings.bodyUnits };
   const unit = metricUnit(id, opts);
   const needsHealth = info.fromHealth && !healthReadOn(settings);
   const points = useMemo(() => metricPoints(id, data, from, to), [id, data, from, to]);
@@ -66,15 +70,15 @@ function MetricPage({ id }: { id: MetricId }) {
     ...(info.stats.includes('total') ? [{ stat: 'total' as const, label: 'Total' }] : []),
   ];
 
-  // Newest first: each reading for sugar and blood pressure, each day for the rest.
+  // Newest first: each reading for sugar, blood pressure and measurements, each day for the rest.
   const rows = useMemo(() => {
-    if (id === 'sugar' || id === 'bp') {
+    if (isReadingMetric(id)) {
       const rs = data.readings.filter((r) => r.type === id && r.date >= from && r.date <= to);
       return [...rs].reverse().map((r) => ({
         key: r.id,
         title: `${shortDate(r.date, today)}, ${formatTime(timeFromDate(new Date(r.at)))}`,
-        value: id === 'bp' ? formatMetric('bp', r.systolic ?? 0, r.diastolic) : formatMetric('sugar', r.sugar ?? 0, null, opts),
-        extra: id === 'bp' && r.pulse != null ? `Pulse ${r.pulse}` : null,
+        value: id === 'bp' ? formatMetric('bp', r.systolic ?? 0, r.diastolic) : formatMetric(id, (isMeasure(id) ? r.value : r.sugar) ?? 0, null, opts),
+        extra: id === 'bp' && r.pulse != null ? `Pulse ${r.pulse}` : isMeasure(id) ? readingLevelLabel(r) || null : null,
       }));
     }
     const health = new Map(data.health.map((h) => [h.date, h]));
@@ -86,11 +90,12 @@ function MetricPage({ id }: { id: MetricId }) {
       if (id === 'mood') extra = moodWord(p.value);
       return { key: p.date, title: dayTitle(p.date, today, id), value: formatMetric(id, p.value, p.value2, opts), extra };
     });
-  }, [id, data, points, from, to, today, settings.sugarUnit]);
+  }, [id, data, points, from, to, today, settings.sugarUnit, settings.bodyUnits]);
 
   const links: { title: string; icon: keyof typeof Ionicons.glyphMap; href: Href }[] = [];
   if (id === 'sugar') links.push({ title: 'All blood sugar readings', icon: 'list-outline', href: '/readings?type=sugar' });
   if (id === 'bp') links.push({ title: 'All blood pressure readings', icon: 'list-outline', href: '/readings?type=bp' });
+  if (isMeasure(id)) links.push({ title: `All ${info.title.toLowerCase()} readings`, icon: 'list-outline', href: `/readings?type=${id}` });
   if (id === 'mood') links.push({ title: 'Mood trend', icon: 'happy-outline', href: '/mood' });
   if (id === 'cpap' && machine) links.push({ title: 'Your machine', icon: 'pulse-outline', href: `/machine/${machine.id}` });
   if (info.fromHealth && Platform.OS === 'android') links.push({ title: 'Health data settings', icon: 'settings-outline', href: '/settings/health' });
@@ -132,6 +137,7 @@ function MetricPage({ id }: { id: MetricId }) {
             <Text style={[st.hint, { marginTop: 8 }]}>
               {[unit ? `In ${unit}` : null, healthLoaded ? coverageText(id, points, from, to) : null].filter(Boolean).join('. ')}
             </Text>
+            {isMeasure(id) ? <Text style={[st.hint, { marginTop: 4 }]}>{measureInfo(id).guide}</Text> : null}
           </Card>
 
           {days > 1 && points.length > 0 ? (
@@ -140,6 +146,7 @@ function MetricPage({ id }: { id: MetricId }) {
                 series={series}
                 color={color}
                 pair={id === 'bp'}
+                floor={chartFloor(id, series)}
                 format={(v) => (id === 'bp' ? String(Math.round(v)) : formatMetric(id, v, null, opts))}
                 firstLabel={shortDate(from, today)}
                 lastLabel={shortDate(to, today)}
@@ -151,7 +158,7 @@ function MetricPage({ id }: { id: MetricId }) {
             <SleepTrendCard machine={machine} today={today} healthOn={healthReadOn(settings)} />
           ) : null}
 
-          <SectionTitle>{id === 'sugar' || id === 'bp' ? 'Readings' : id === 'sleep' || id === 'cpap' ? 'Nights' : 'Days'}</SectionTitle>
+          <SectionTitle>{isReadingMetric(id) ? 'Readings' : id === 'sleep' || id === 'cpap' ? 'Nights' : 'Days'}</SectionTitle>
           <Card>
             {rows.length === 0 ? (
               <Text style={st.hint}>{healthLoaded ? 'Nothing for these dates yet.' : 'Reading…'}</Text>

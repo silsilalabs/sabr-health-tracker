@@ -5,10 +5,11 @@ import { Platform, Pressable, View } from 'react-native';
 import { metricColor, MetricCard, RangeBar } from '../../components/Dashboard';
 import { Screen } from '../../components/Screen';
 import { useRowStyles } from '../../components/ToggleRow';
-import { Card, PressableScale, SectionTitle, Text } from '../../components/ui';
+import { Button, Card, PressableScale, SectionTitle, Text } from '../../components/ui';
 import { formatDateLong } from '../../domain/dates';
 import { featureInfo } from '../../domain/features';
 import { METRICS, metricInfo, moveCard, resolveRange, type MetricId } from '../../domain/dashboard';
+import { readingTypesOn } from '../../domain/measures';
 import { metricShown, saveDashboard, useDashboardData } from '../../hooks/useDashboard';
 import { useProgress, useSettings } from '../../hooks/useData';
 import { setFeature } from '../../settings/features';
@@ -16,7 +17,7 @@ import { makeStyles, useTheme } from '../../theme';
 
 /**
  * The Health tab: a card for each kind of health data (medicines, steps, sleep, heart rate,
- * mood, blood sugar, blood pressure, CPAP) over the dates picked at the top. Cards can be added,
+ * mood, blood sugar, blood pressure, measurements, CPAP) over the dates picked at the top. Cards can be added,
  * removed and moved with Edit. Tapping one opens its own page; medicines open the Medicine tab.
  */
 export default function HealthTab() {
@@ -39,9 +40,9 @@ export default function HealthTab() {
     {
       icon: 'list-outline',
       title: 'All readings',
-      hint: 'Every blood sugar and blood pressure reading',
+      hint: 'Everything you logged, newest first, with averages',
       href: '/readings',
-      show: settings.features.sugarChecks || settings.features.bpChecks,
+      show: readingTypesOn(settings.features).length > 0,
     },
     { icon: 'person-outline', title: 'Health profile', hint: 'Your conditions, kept on this phone', href: '/profile', show: true },
     {
@@ -63,6 +64,16 @@ export default function HealthTab() {
   return (
     <Screen title="Health" subtitle={formatDateLong(today)}>
       <RangeBar dash={dash} today={today} />
+
+      {settings.features.measurements ? (
+        <Button
+          title="Log a measurement"
+          kind="secondary"
+          onPress={() => router.push({ pathname: '/check/log', params: { type: 'weight' } })}
+          icon={<Ionicons name="add" size={18} color={c.primary} />}
+          style={{ marginTop: 10 }}
+        />
+      ) : null}
 
       <SectionTitle right={editButton}>Your cards</SectionTitle>
 

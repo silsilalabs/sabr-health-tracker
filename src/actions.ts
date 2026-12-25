@@ -1,7 +1,8 @@
 import { timeFromDate, toDateKey, type DateKey } from './domain/dates';
 import { groupKey } from './domain/reminders';
 import { markPartChanged } from './domain/machines';
-import type { DoseStatus, Medication, Reading } from './domain/types';
+import { isMeasure } from './domain/measures';
+import type { DoseStatus, MeasureType, Medication, Reading } from './domain/types';
 import * as repo from './db/repo';
 import { answerDoses, notifyLowStock, rescheduleAll, snoozeGroup } from './notifications/reminders';
 import { recalcFoodTimer, startFoodTimer } from './notifications/food';
@@ -74,14 +75,22 @@ export async function changePart(medId: string, partId: string, date: DateKey = 
 }
 
 /**
- * Saves a blood sugar or blood pressure reading. When it answers a scheduled check, that
+ * Saves a blood sugar, blood pressure or other reading. When it answers a scheduled check, that
  * check is marked done too (checks never count towards the streak).
  */
 export async function saveReading(r: Reading, dose?: { slot: string; medId: string; date: DateKey; time: string } | null) {
+  if (isMeasure(r.type)) addFirstCard(r.type);
   repo.saveReading(r);
   const log = dose ? repo.getLog(dose.slot) : null;
   if (dose && log?.status !== 'taken') await answerDoses([dose], 'taken', { replace: true });
   else await rescheduleAll().catch((e) => console.warn('reschedule failed', e));
+}
+
+/** The first reading of a measurement puts its card on the Health tab. Removing the card later is respected. */
+function addFirstCard(type: MeasureType) {
+  const s = repo.getSettings();
+  if (s.dashboard.cards.includes(type) || repo.hasReading(type)) return;
+  repo.saveSettings({ ...s, dashboard: { ...s.dashboard, cards: [...s.dashboard.cards, type] } });
 }
 
 /** Deletes a reading. The check it answered is open again. */
