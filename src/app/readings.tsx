@@ -3,30 +3,35 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { PageScroll } from '../components/Screen';
-import { Button, Card, Chip, Text } from '../components/ui';
+import { Button, Card, Chip, Select, Text } from '../components/ui';
 import { bpStats, formatReading, formatSugar, readingLevelLabel, readingTone, sugarStats, timingLabel } from '../domain/checks';
 import { addDays, formatDateLong, formatTime, timeFromDate, toDateKey } from '../domain/dates';
-import type { CheckType, Reading } from '../domain/types';
+import { formatChange, formatMeasureUnit, isMeasure, isReadingType, measureInfo, measureStats, readingTypeLabel, readingTypesOn } from '../domain/measures';
+import type { Reading, ReadingType } from '../domain/types';
 import * as repo from '../db/repo';
 import { useDbVersion, useSettings } from '../hooks/useData';
 import { makeStyles, useTheme } from '../theme';
 
 const RANGES = [7, 30, 90];
 
-/** Every blood sugar or blood pressure reading, newest first, with averages. On the phone only. */
+/** Every reading of one kind (blood sugar, blood pressure, weight...), newest first, with averages. On the phone only. */
 export default function ReadingsScreen() {
   const c = useTheme();
   const st = useStyles();
   const settings = useSettings();
   const version = useDbVersion();
-  const params = useLocalSearchParams<{ type?: CheckType }>();
-  const both = settings.features.sugarChecks && settings.features.bpChecks;
-  const [type, setType] = useState<CheckType>(params.type === 'bp' || (!params.type && !settings.features.sugarChecks && settings.features.bpChecks) ? 'bp' : 'sugar');
+  const params = useLocalSearchParams<{ type?: ReadingType }>();
+  const types = readingTypesOn(settings.features);
+  const [type, setType] = useState<ReadingType>(isReadingType(params.type) ? params.type : (types[0] ?? 'sugar'));
+  if (!types.includes(type)) types.push(type);
   const [days, setDays] = useState(30);
   const today = toDateKey(new Date());
   const readings = useMemo(() => repo.getReadings(addDays(today, -(days - 1)), today, type), [today, days, type, version]);
   const sugar = type === 'sugar' ? sugarStats(readings) : null;
   const bp = type === 'bp' ? bpStats(readings) : null;
+  const measure = isMeasure(type) ? type : null;
+  const measured = measure ? measureStats(measure, readings) : null;
+  const show = (v: number | null) => (measure && v != null ? formatMeasureUnit(measure, v, settings.bodyUnits) : '–');
 
   // Newest first, grouped by day.
   const byDay = useMemo(() => {
@@ -42,10 +47,15 @@ export default function ReadingsScreen() {
 
   return (
     <PageScroll contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
-      {both || params.type ? (
+      {types.length > 3 ? (
+        <View style={{ marginBottom: 12 }}>
+          <Select title="Which readings" value={type} options={types.map((t) => ({ value: t, label: readingTypeLabel(t) }))} onChange={setType} />
+        </View>
+      ) : types.length > 1 ? (
         <View style={st.wrap}>
-          <Chip label="Blood sugar" selected={type === 'sugar'} onPress={() => setType('sugar')} />
-          <Chip label="Blood pressure" selected={type === 'bp'} onPress={() => setType('bp')} />
+          {types.map((t) => (
+            <Chip key={t} label={readingTypeLabel(t)} selected={type === t} onPress={() => setType(t)} />
+          ))}
         </View>
       ) : null}
       <View style={[st.wrap, { marginBottom: 6 }]}>
@@ -62,9 +72,20 @@ export default function ReadingsScreen() {
           {sugar && sugar.low > 0 ? <Stat label="Low" value={String(sugar.low)} /> : null}
           {bp?.systolic != null ? <Stat label="Average" value={`${bp.systolic}/${bp.diastolic}`} /> : null}
           {bp?.pulse != null ? <Stat label="Pulse" value={String(bp.pulse)} /> : null}
+          {measured && measured.count > 0 ? (
+            <>
+              <Stat label="Latest" value={show(measured.latest)} />
+              <Stat label="Average" value={show(measured.average)} />
+              <Stat label="Lowest" value={show(measured.min)} />
+              <Stat label="Highest" value={show(measured.max)} />
+            </>
+          ) : null}
+          {measure && measured?.change != null && measureInfo(measure).showChange ? <Stat label="Change" value={formatChange(measure, measured.change, settings.bodyUnits)} /> : null}
         </View>
         <Text style={[st.hint, { marginTop: 12 }]}>
-          {type === 'sugar'
+          {measure
+            ? measureInfo(measure).guide
+            : type === 'sugar'
             ? 'In range here means 80 to 130 fasting or before a meal, and under 180 after a meal, the usual targets for most adults. Your doctor may give you different ones.'
             : bp?.highAverage
               ? 'At home, an average of 135/85 or more counts as high blood pressure. Show these readings to your doctor.'
@@ -89,11 +110,8 @@ export default function ReadingsScreen() {
               <Pressable key={r.id} onPress={() => router.push({ pathname: '/check/log', params: { reading: r.id } })} style={[st.row, i > 0 && st.rowBorder]} accessibilityRole="button">
                 <Text style={st.time}>{formatTime(timeFromDate(new Date(r.at)))}</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={st.value}>{formatReading(r, settings.sugarUnit)}</Text>
-                  <Text style={st.sub}>
-                    <Text style={[st.level, { color: tone(r) }]}>{readingLevelLabel(r)}</Text>
-                    {[r.type === 'sugar' ? timingLabel(r.timing) : null, r.note].filter(Boolean).map((t) => ` · ${t}`).join('')}
-                  </Text>
+                  <Text style={st.value}>{formatReading(r, settings.sugarUnit, settings.bodyUnits)}</Text>
+                  <SubLine level={readingLevelLabel(r)} color={tone(r)} rest={[r.type === 'sugar' ? timingLabel(r.timing) : null, r.note]} />
                 </View>
               </Pressable>
             ))}
@@ -102,6 +120,20 @@ export default function ReadingsScreen() {
       ))}
       <Text style={[st.hint, { textAlign: 'center', marginTop: 8 }]}>Readings stay on this phone and in your own backups. They are never shared.</Text>
     </PageScroll>
+  );
+}
+
+/** "In range · Fasting · after lunch". Measurements without a level, like weight, show only the note. */
+function SubLine({ level, color, rest }: { level: string; color: string; rest: (string | null | undefined)[] }) {
+  const st = useStyles();
+  const more = rest.filter(Boolean).join(' · ');
+  if (!level && !more) return null;
+  return (
+    <Text style={st.sub}>
+      {level ? <Text style={[st.level, { color }]}>{level}</Text> : null}
+      {level && more ? ' · ' : ''}
+      {more}
+    </Text>
   );
 }
 

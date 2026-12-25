@@ -102,9 +102,9 @@ All of it is in [`src/health/connect.ts`](src/health/connect.ts) and
 - Your health profile is kept in Sabr's database on this phone and in your backups, which are encrypted. It is never part of sharing with family or caregivers, never shown in reminders, never put in a doctor report, and never sent anywhere.
 - Sabr uses it only on the phone, to suggest which features to turn on. Every feature apart from the core and the rewards starts off.
 
-## Blood sugar and blood pressure readings
+## Blood sugar, blood pressure and other readings
 
-- Readings you type in are kept in Sabr's database on this phone and in your backups, which are encrypted. They are never part of sharing with family or caregivers and never sent anywhere.
+- Readings you type in (blood sugar, blood pressure, weight, body fat, waist, temperature, blood oxygen, pulse, breathing rate and peak flow) are kept in Sabr's database on this phone and in your backups, which are encrypted. They are never part of sharing with family or caregivers and never sent anywhere.
 - Reminders for checks say "Time for your 7:00 check", not what is checked, unless you turned on medicine names.
 - Checks stay off the home screen widgets and the watch.
 - A doctor report includes readings only when you tick "Include my readings" for that report.

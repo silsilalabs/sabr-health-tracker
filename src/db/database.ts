@@ -55,7 +55,7 @@ const MIGRATIONS: string[] = [
      data TEXT NOT NULL,
      PRIMARY KEY (med_id, date)
    );`,
-  // Blood sugar and blood pressure readings.
+  // Blood sugar, blood pressure and other measurements.
   `CREATE TABLE IF NOT EXISTS reading (
      id TEXT PRIMARY KEY NOT NULL,
      date TEXT NOT NULL,
