@@ -9,6 +9,7 @@
  *   app, after a dose is answered from a notification, the watch or a widget, and a few
  *   times a day in the background. Each time it is skipped if nothing changed since the
  *   last upload, and a failed upload is tried again the next time.
+ * - What the API may show (api.ts) goes up at the same moments.
  */
 import * as Crypto from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
@@ -19,25 +20,15 @@ import { formatTime, timeFromDate, toDateKey } from '../domain/dates';
 import { indexLogs } from '../domain/schedule';
 import * as repo from '../db/repo';
 import { CHANNEL_ID } from '../notifications/reminders';
-import { assertCloudAllowed, cloudAllowed } from '../privacy';
-import { makeShareCode, parseShareCode, SyncError, type Backend, type BackendKind, type Fetch, type Session, type ShareCode } from './backend';
+import { cloudAllowed } from '../privacy';
+import { publishApi, withdrawApi } from './api';
+import { makeShareCode, parseShareCode, SyncError, type Session, type ShareCode } from './backend';
 import { newKey, open, seal } from './crypto';
-import { pocketbase } from './pocketbase';
+import { backendFor, f, freshSession, getJson, getSession, sessionExpired, setSession, withSession } from './session';
 import { buildStatus, nextAlerts, parseStatus, type CareStatus } from './status';
 import { accountKeys, packBackup, unpackBackup } from './vault';
 
-/** Every request goes through here, so Fully local can't be skipped by accident. */
-const f: Fetch = (...a) => {
-  assertCloudAllowed();
-  return fetch(...a);
-};
-
-const BACKENDS: Record<BackendKind, Backend> = { pocketbase };
-
-/** The code that talks to a kind of server. Sign-ins and share codes from before 0.24 don't name one: PocketBase. */
-function backendFor(kind: BackendKind = 'pocketbase'): Backend {
-  return BACKENDS[kind];
-}
+export { getSession, sessionExpired };
 
 /** The server Sabr's developer runs for anyone who wants a backup without running their own. */
 export const SABR_SERVER = 'https://sabr-sync.danishali.dev';
@@ -46,26 +37,11 @@ export const MIN_SABR_PASSWORD = 10;
 
 // ---- secrets ----
 
-const SESSION = 'sync_session';
 const BACKUP_KEY = 'sync_backup_key';
 const SHARE_KEY = 'sync_share_key';
 /** Made from your password at sign-in; unlocks the backup key. See vault.ts. */
 const WRAP_KEY = 'sync_wrap_key';
 const FOLLOWING = 'care_following';
-
-async function getJson<T>(key: string): Promise<T | null> {
-  const raw = await SecureStore.getItemAsync(key);
-  return raw ? (JSON.parse(raw) as T) : null;
-}
-
-export async function getSession(): Promise<Session | null> {
-  return getJson<Session>(SESSION);
-}
-
-async function setSession(s: Session | null) {
-  if (s) await SecureStore.setItemAsync(SESSION, JSON.stringify(s));
-  else await SecureStore.deleteItemAsync(SESSION);
-}
 
 // One lookup per key at a time, so two callers never make two different keys.
 const pendingKeys = new Map<string, Promise<string>>();
@@ -141,6 +117,7 @@ export async function connect(server: string, email: string, password: string, c
   await setSession(s);
   // The next backup goes up whole: the account, or the password locking it, may be new.
   repo.deleteKv(BACKUP_HASH);
+  repo.deleteKv('sync_api_state');
   return s;
 }
 
@@ -149,12 +126,24 @@ export async function hasPasswordUnlock(): Promise<boolean> {
   return !!(await SecureStore.getItemAsync(WRAP_KEY));
 }
 
-/** Signs out and stops sharing. Your server copy is deleted too if `wipe` is set. */
-export async function disconnect(wipe: boolean) {
+/**
+ * Signs out and stops sharing. Your server copy is deleted too if `wipe` is set. `force` signs
+ * out on this phone only, for when the server no longer accepts the sign-in.
+ */
+export async function disconnect(wipe: boolean, force = false) {
   cancelTimers();
   await shareInFlight?.catch(() => {});
   await backupInFlight;
-  const s = await getSession();
+  // Make sure the deletes below really happen, not just look like it to an expired sign-in.
+  const leaves = wipe || repo.getKv('share_id') || repo.getSettings().sync.api.enabled;
+  let s: Session | null = null;
+  if (!force) {
+    try {
+      s = await (leaves ? freshSession() : getSession());
+    } catch (e) {
+      throw new Error(`Could not remove your data from the server, so you are still signed in. ${e instanceof Error ? e.message : ''}`.trim());
+    }
+  }
   if (s && wipe) {
     // If a delete fails, stay signed in and keep the ids so it can be tried again.
     for (const k of ['backup_id', 'share_id']) {
@@ -177,6 +166,9 @@ export async function disconnect(wipe: boolean) {
       throw new Error(`Could not remove your shared status from the server, so you are still signed in. ${e instanceof Error ? e.message : ''}`.trim());
     }
   }
+  // What the API shows is readable, so it never stays behind, and its keys stop working.
+  if (s && repo.getSettings().sync.api.enabled) await withdrawApi();
+  repo.deleteKv('sync_api_state');
   repo.deleteKv('backup_id');
   repo.deleteKv(BACKUP_HASH);
   repo.deleteKv(BACKUP_ERROR);
@@ -185,7 +177,7 @@ export async function disconnect(wipe: boolean) {
   await SecureStore.deleteItemAsync(WRAP_KEY);
   await setSession(null);
   const st = repo.getSettings();
-  repo.saveSettings({ ...st, sync: { ...st.sync, enabled: false, backup: false, share: false } });
+  repo.saveSettings({ ...st, sync: { ...st.sync, enabled: false, backup: false, share: false, api: { enabled: false, scopes: [] } } });
 }
 
 /** Stops sharing: removes your status from the server so old codes stop working, and forgets the share key. */
@@ -195,7 +187,7 @@ export async function stopSharing(): Promise<void> {
   await shareInFlight?.catch(() => {});
   const shareId = repo.getKv('share_id');
   if (shareId) {
-    const s = await getSession();
+    const s = await freshSession();
     if (!s) throw new Error('Sign in to your server first, so your shared status can be removed.');
     try {
       await backendFor(s.backend).deleteVault(f, s, shareId);
@@ -208,17 +200,6 @@ export async function stopSharing(): Promise<void> {
   await forgetKey(SHARE_KEY);
   const st = repo.getSettings();
   repo.saveSettings({ ...st, sync: { ...st.sync, share: false } });
-}
-
-async function withSession<T>(fn: (s: Session) => Promise<T>): Promise<T | null> {
-  const s = await getSession();
-  if (!s) return null;
-  try {
-    return await fn(s);
-  } catch (e) {
-    if (e instanceof SyncError && (e.status === 401 || e.status === 403)) repo.setKv('sync_error', e.message, false);
-    throw e;
-  }
 }
 
 // ---- pushing ----
@@ -304,6 +285,12 @@ async function uploadBackup(force: boolean): Promise<void> {
   } catch (e) {
     record('last_backup', e);
   }
+}
+
+/** Brings the server up to date: the encrypted backup, and what the API may show. Never rejects. */
+export async function pushData(): Promise<void> {
+  await pushBackup();
+  await publishApi();
 }
 
 /** The same data always gives the same answer: the time it was exported doesn't count. */
@@ -400,7 +387,7 @@ export async function shareCode(): Promise<string | null> {
 
 /** Makes a new share key and record, so old codes stop working. */
 export async function resetShare() {
-  const s = await getSession();
+  const s = await freshSession();
   const id = repo.getKv('share_id');
   if (id) {
     if (!s) throw new Error('Sign in to your server first, so the old code can be removed.');
@@ -539,10 +526,10 @@ export function startSync() {
       if (shareTimer) clearTimeout(shareTimer);
       shareTimer = setTimeout(() => void pushShare(), 5_000);
     }
-    if (st.sync.backup && !backupTimer) {
+    if ((st.sync.backup || st.sync.api.enabled) && !backupTimer) {
       backupTimer = setTimeout(() => {
         backupTimer = null;
-        void pushBackup();
+        void pushData();
       }, 120_000);
     }
   });
@@ -553,7 +540,7 @@ export function flushBackup(): Promise<void> {
   if (!backupTimer) return Promise.resolve();
   clearTimeout(backupTimer);
   backupTimer = null;
-  return pushBackup();
+  return pushData();
 }
 
 /** One pass of everything that is turned on. Used on app open and by the background task. */
@@ -561,16 +548,8 @@ export async function syncNow(): Promise<void> {
   if (!cloudAllowed()) return;
   const st = repo.getSettings();
   if (st.sync.enabled) {
-    const s = await getSession();
-    if (s) {
-      try {
-        await setSession(await backendFor(s.backend).refresh(f, s));
-      } catch {
-        // Reported by the push below if the session really is gone.
-      }
-    }
     await pushShare();
-    await pushBackup();
+    await pushData();
   }
   await refreshFollowing();
 }

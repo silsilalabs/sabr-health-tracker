@@ -43,8 +43,8 @@ server: either the **Sabr server** that Sabr's developer runs
 or one **you run yourself** (setup: [server/README.md](server/README.md)). While
 **Back up and share online** is off, none of this code talks to any network.
 
-Everything below is encrypted on the phone before it leaves (XSalsa20-Poly1305), so the
-server stores data it can't read, including the Sabr server. Your password never leaves
+Everything below, except what you pick for the API, is encrypted on the phone before it
+leaves (XSalsa20-Poly1305), so the server stores data it can't read, including the Sabr server. Your password never leaves
 the phone either: it's stretched on the phone (PBKDF2-SHA512, 200,000 rounds) into two
 codes. One signs you in (the server stores a hash of it); the other stays on the phone and
 locks your backup's key.
@@ -54,6 +54,7 @@ locks your backup's key.
 | You sign in or create an account | The server | Your email and the sign-in code made from your password (the server stores a hash). Accounts made on your own server before 0.10 sent the password itself. |
 | **Back up automatically** is on, when something changed: a couple of minutes later, when you leave the app, after you answer a dose outside the app, and in a check a few times a day | The server | Your medicines, history and notes, encrypted with a random key. That key goes along locked with the code from your password, which never leaves the phone; your recovery key opens it too. Photos are not included. |
 | **Let someone see my doses** is on, a few seconds after changes | Your server | Today's and yesterday's doses, whether each was taken, and the last 7 days' counts, encrypted with a key that exists only in the share code you hand out. Medicine names and doses are replaced with "Medicine A", "Medicine B" unless you turn on **Include medicine names**. |
+| You pick something in **API keys**, when it changed | The server | Only the kinds of data you picked, for this month and the 12 before it, **in readable form**: whoever runs the server can read it, and so can programs you give a key to. Never notes, photos or Health Connect data. Turning a kind off deletes it there; turning the API off or signing out deletes all of it and every key. The server gets a hash of each key, not the key. Details: [server/API.md](server/API.md). |
 | You follow someone with their share code | Their server | A request for their encrypted status, a few times a day and when you open the app. No account is needed and nothing about you is sent. |
 
 Server sign-in, encryption keys and the codes you follow are kept in the Android keystore,
@@ -105,7 +106,7 @@ All of it is in [`src/health/connect.ts`](src/health/connect.ts) and
 
 ## Blood sugar and blood pressure readings
 
-- Readings you type in are kept in Sabr's database on this phone and in your backups, which are encrypted. They are never part of sharing with family or caregivers and never sent anywhere.
+- Readings you type in are kept in Sabr's database on this phone and in your backups, which are encrypted. They are never part of sharing with family or caregivers, and never sent anywhere unless you pick **Readings** in API keys.
 - Reminders for checks say "Time for your 7:00 check", not what is checked, unless you turned on medicine names.
 - Checks stay off the home screen widgets and the watch.
 - A doctor report includes readings only when you tick "Include my readings" for that report.

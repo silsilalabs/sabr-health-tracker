@@ -34,7 +34,15 @@ export default function SyncScreen() {
   const [pwUnlock, setPwUnlock] = useState(false);
 
   useEffect(() => {
-    sync.getSession().then(setSession);
+    sync.getSession().then((x) => {
+      setSession(x);
+      if (!x || !sync.sessionExpired()) return;
+      setEmail(x.email);
+      if (!sync.isSabrServer(x.server)) {
+        setWhere('own');
+        setServer(x.server);
+      }
+    });
     sync.hasPasswordUnlock().then(setPwUnlock);
   }, []);
 
@@ -84,6 +92,24 @@ export default function SyncScreen() {
       await sync.turnOnBackup();
     });
 
+  const turnOff = () =>
+    run('out', async () => {
+      const gone = sync.sessionExpired();
+      if (
+        gone &&
+        !(await confirm(
+          'Sign out without removing anything?',
+          'The server no longer accepts this sign-in, so anything you share there stays until you sign in again and turn it off.',
+          'Sign out',
+          { destructive: true },
+        ))
+      )
+        return;
+      await sync.disconnect(false, gone);
+      setSession(null);
+      setCode(null);
+    });
+
   const signOut = () =>
     popup('Sign out of your server?', 'Sharing and backups stop. Your data on this phone stays.', [
       { text: 'Cancel', style: 'cancel' },
@@ -99,6 +125,7 @@ export default function SyncScreen() {
   const lastShare = repo.getKv('last_share');
   const error = repo.getKv('sync_error');
   const backupError = sync.backupError();
+  const expired = sync.sessionExpired();
 
   return (
     <PageScroll contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -119,7 +146,7 @@ export default function SyncScreen() {
             label="Back up and share online"
             hint="On the Sabr server, or a PocketBase server you run yourself."
             value={s.enabled}
-            onChange={(v) => (v ? save({ enabled: true }) : run('out', async () => (await sync.disconnect(false), setSession(null), setCode(null))))}
+            onChange={(v) => (v ? save({ enabled: true }) : turnOff())}
           />
         )}
       </Card>
@@ -130,7 +157,7 @@ export default function SyncScreen() {
           <Card>
             {session === undefined ? (
               <ActivityIndicator />
-            ) : session ? (
+            ) : session && !expired ? (
               <>
                 <Text style={st.label}>{session.email}</Text>
                 <Text style={st.hint}>{sync.isSabrServer(session.server) ? 'Sabr server' : session.server}</Text>
@@ -138,6 +165,7 @@ export default function SyncScreen() {
               </>
             ) : (
               <>
+                {expired ? <Text style={[st.hint, { color: c.bad, marginBottom: 10 }]}>The server signed this phone out. Sign in again to carry on.</Text> : null}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 6 }}>
                   <Chip label="Sabr server" selected={where === 'sabr'} onPress={() => setWhere('sabr')} />
                   <Chip label="My own server" selected={where === 'own'} onPress={() => setWhere('own')} />
@@ -171,7 +199,7 @@ export default function SyncScreen() {
             {error ? <Text style={[st.hint, { color: c.bad, marginTop: 8 }]}>{error}</Text> : null}
           </Card>
 
-          {session ? (
+          {session && !expired ? (
             <>
               <SectionTitle>Backup</SectionTitle>
               <Card>

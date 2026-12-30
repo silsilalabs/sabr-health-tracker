@@ -60,7 +60,7 @@ export const privacyGroup: SettingsGroup = {
           set: (fullyLocal) => ({ fullyLocal }),
           liveHint: (s) =>
             s.fullyLocal
-              ? 'On. Nothing leaves this phone: online search, online backup and sharing, people you follow, Google Drive and the watch tile are all paused.'
+              ? 'On. Nothing leaves this phone: online search, online backup and sharing, the API, people you follow, Google Drive and the watch tile are all paused.'
               : 'Off. Only what you turned on yourself goes online.',
           handle: async (v, { settings, update }) => {
             if (v) {
@@ -68,7 +68,7 @@ export const privacyGroup: SettingsGroup = {
                 'Go fully local?',
                 'Sabr stops using the internet completely, whatever your other settings say:\n\n' +
                   '- Online medicine search\n' +
-                  '- Online backup and caregiver sharing (you stay signed in)\n' +
+                  '- Online backup, caregiver sharing and the API (you stay signed in, and what is already on the server stays)\n' +
                   '- Updates from people you look after\n' +
                   '- Backups to Google Drive (backups to a folder on the phone carry on)\n' +
                   '- The watch tile (reminders still show on your watch)\n\n' +

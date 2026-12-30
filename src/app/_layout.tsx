@@ -139,6 +139,7 @@ export default function RootLayout() {
             <Stack.Screen name="times" options={{ title: 'Ramadan, travel and changes' }} />
             <Stack.Screen name="report" options={{ title: 'Doctor report' }} />
             <Stack.Screen name="sync" options={{ title: 'Sync and sharing' }} />
+            <Stack.Screen name="api-keys" options={{ title: 'API keys' }} />
             <Stack.Screen name="care" options={{ title: 'People I look after' }} />
             <Stack.Screen name="backup" options={{ title: 'Backup and restore' }} />
             <Stack.Screen name="routines" options={{ title: 'Routines' }} />

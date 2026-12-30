@@ -4,6 +4,8 @@
  * `backendFor`. Everything a backend is given to store is already encrypted on the phone.
  */
 
+import type { ApiScope, PublishedDoc } from '../domain/publish';
+
 export type Fetch = typeof fetch;
 
 export type BackendKind = 'pocketbase';
@@ -60,6 +62,18 @@ export interface Vault {
   updated: string;
 }
 
+/** What an API key may do and until when. The key itself is only ever shown on the phone that made it. */
+export interface ApiKeyInfo {
+  id: string;
+  name: string;
+  /** The first and last few characters, to tell keys apart. */
+  preview: string;
+  scopes: ApiScope[];
+  /** ISO time it stops working, or null for never. */
+  expires: string | null;
+  lastUsed: string | null;
+}
+
 /** `f` is the engine's fetch, which refuses while Fully local is on. Backends must use no other. */
 export interface Backend {
   /** `password` is the sign-in code made on the phone, not what the person typed (see vault.ts). */
@@ -75,6 +89,21 @@ export interface Backend {
   getShared(f: Fetch, server: string, id: string): Promise<{ data: string; updated: string }>;
   /** Deleting one that is already gone is fine. */
   deleteVault(f: Fetch, session: Session, id: string): Promise<void>;
+
+  // The API. This is the only data a server is given in readable form, and only what the
+  // person picked. The server answers other programs' requests from it (server/API.md).
+
+  /** Where programs send requests. */
+  apiUrl(server: string): string;
+  /** Which months of what are on the server. */
+  listPublished(f: Fetch, session: Session): Promise<{ id: string; scope: ApiScope; month: string }[]>;
+  /** Creates or replaces one month. Makes a new one if `id` is gone. Returns its id. */
+  putPublished(f: Fetch, session: Session, doc: PublishedDoc, id?: string | null): Promise<string>;
+  deletePublished(f: Fetch, session: Session, id: string): Promise<void>;
+  listApiKeys(f: Fetch, session: Session): Promise<ApiKeyInfo[]>;
+  /** The server gets the key's SHA-256 hash (hex), never the key. */
+  createApiKey(f: Fetch, session: Session, key: { name: string; preview: string; hash: string; scopes: ApiScope[]; expires: string | null }): Promise<ApiKeyInfo>;
+  deleteApiKey(f: Fetch, session: Session, id: string): Promise<void>;
 }
 
 // ---- share codes ----

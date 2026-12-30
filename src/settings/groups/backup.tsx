@@ -46,6 +46,16 @@ export const backupGroup: SettingsGroup = {
               : 'Off. Nothing leaves this phone.',
         }),
         link({
+          id: 'apiKeys',
+          title: 'API keys',
+          hint: 'Let your own programs read what you pick, such as doses or readings. Off until you set it up.',
+          keywords: ['api', 'key', 'token', 'developer', 'export', 'spreadsheet', 'dashboard', 'home assistant', 'script', 'integration', 'webhook'],
+          advanced: true,
+          icon: 'key-outline',
+          href: '/api-keys',
+          summary: (s) => (s.sync.api.enabled ? (s.fullyLocal ? 'Paused while Fully local is on' : 'On. What you picked is readable on your server.') : null),
+        }),
+        link({
           id: 'care',
           feature: 'caregiving',
           title: 'People I look after',

@@ -8,12 +8,21 @@ every screen, light and dark, are in [docs/screenshots](docs/screenshots).
 
 ## 0.24
 
-Server backups now look after themselves.
+Server backups now look after themselves, and API keys let your own programs read what you choose.
 
+### Automatic backup
 - After you sign in or create an account, Sabr asks once whether to back up automatically. Say yes and there is nothing left to do by hand. It is still off until you turn it on, and still encrypted on the phone first.
 - Backups upload a couple of minutes after a change, when you leave the app, and after you answer a dose from a notification or widget.
 - Nothing is uploaded when nothing changed. A failed upload is tried again by itself, and Settings tells you if backups haven't gone through for 3 days.
-- Fixed: signing out and deleting the server copies could leave one behind if a backup was uploading at that moment.
+
+### API keys
+- Settings, Backup and sharing, API keys. Pick what programs may read: medicines, doses, readings, mood and symptoms, or CPAP nights. Then make a key for each program, with its own permissions and an optional end date. Turn a key off and it stops working at once.
+- Off until you pick something. Your backup stays encrypted. What you pick is stored on the server in readable form, and is deleted when you turn it off or sign out. Notes and photos are never included.
+- Programs can only read. How to use it: [server/API.md](server/API.md). If you run your own server, update its pb_migrations and pb_hooks folders first.
+
+### Fixes
+- Signing out and deleting the server copies could leave one behind if a backup was uploading at that moment.
+- When the server had signed a phone out, Sabr had no way to sign in again, and turning sharing off could look done when it wasn't.
 
 ## 0.22
 
