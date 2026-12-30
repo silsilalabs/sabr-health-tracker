@@ -5,7 +5,7 @@ import { deleteReading, saveReading } from '../../actions';
 import { popup } from '../../components/Popup';
 import { TimeButton } from '../../components/Pickers';
 import { PageScroll } from '../../components/Screen';
-import { Button, Card, Chip, Field, Input, Text } from '../../components/ui';
+import { Button, Card, Chip, Field, Input, Select, Text } from '../../components/ui';
 import {
   adviceFor,
   fromMgdl,
@@ -17,24 +17,32 @@ import {
   unitLabel,
 } from '../../domain/checks';
 import { atTime, formatDateLong, formatTime, timeFromDate, toDateKey, type TimeOfDay } from '../../domain/dates';
-import type { CheckType, Reading, SugarTiming } from '../../domain/types';
+import { formatMeasure, isMeasure, isReadingType, measureInfo, measureUnit, parseMeasure, readingTypeLabel, readingTypesOn } from '../../domain/measures';
+import type { Reading, ReadingType, SugarTiming } from '../../domain/types';
 import * as repo from '../../db/repo';
 import { useSettings } from '../../hooks/useData';
 import { makeStyles, useTheme } from '../../theme';
 
 /**
- * Log a blood sugar or blood pressure reading: from a check's reminder (id + slot), from the
- * Readings page (type), or to change one (reading). Stays on the phone.
+ * Log a reading (blood sugar, blood pressure, weight...): from a check's reminder (id + slot), from
+ * the Health tab or the Readings page (type), or to change one (reading). Stays on the phone.
  */
 export default function LogReadingScreen() {
   const c = useTheme();
   const st = useStyles();
   const settings = useSettings();
   const unit = settings.sugarUnit;
-  const p = useLocalSearchParams<{ id?: string; slot?: string; date?: string; time?: string; reading?: string; type?: CheckType }>();
+  const p = useLocalSearchParams<{ id?: string; slot?: string; date?: string; time?: string; reading?: string; type?: ReadingType }>();
   const saved = useMemo(() => (p.reading ? repo.getReading(p.reading) : null), [p.reading]);
   const med = useMemo(() => (p.id ? repo.getMed(p.id) : saved?.medId ? repo.getMed(saved.medId) : null), [p.id, saved]);
-  const type: CheckType = saved?.type ?? med?.check?.type ?? (p.type === 'bp' ? 'bp' : 'sugar');
+  // Fixed when changing a reading or answering a check. Otherwise it starts at the kind asked for and can be switched.
+  const fixed = saved?.type ?? med?.check?.type;
+  const types = readingTypesOn(settings.features);
+  const [picked, setPicked] = useState<ReadingType>(isReadingType(p.type) ? p.type : (types[0] ?? 'sugar'));
+  const type = fixed ?? picked;
+  if (!types.includes(type)) types.push(type);
+  const measure = isMeasure(type) ? measureInfo(type) : null;
+  const units = settings.bodyUnits;
   const now = new Date();
   const date = saved?.date ?? (p.date || toDateKey(now));
   // A reading for an earlier day keeps that day's check time; today's is "now".
@@ -44,23 +52,38 @@ export default function LogReadingScreen() {
   const [sys, setSys] = useState(saved?.systolic != null ? String(saved.systolic) : '');
   const [dia, setDia] = useState(saved?.diastolic != null ? String(saved.diastolic) : '');
   const [pulse, setPulse] = useState(saved?.pulse != null ? String(saved.pulse) : '');
+  const [value, setValue] = useState(saved?.value != null && isMeasure(saved.type) ? formatMeasure(saved.type, saved.value, units) : '');
   const [note, setNote] = useState(saved?.note ?? '');
 
   // What it would be saved as, for the live label under the numbers.
-  const draft: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic'> | null = useMemo(() => {
+  const draft: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic' | 'value'> | null = useMemo(() => {
+    if (isMeasure(type)) {
+      const v = parseMeasure(type, value, units);
+      return v == null ? null : { type, value: v };
+    }
     if (type === 'sugar') {
       const v = parseSugar(sugar, unit);
       return v == null ? null : { type, sugar: v, timing };
     }
     const bp = parseBp(sys, dia, pulse);
     return bp ? { type, systolic: bp.systolic, diastolic: bp.diastolic } : null;
-  }, [type, sugar, unit, timing, sys, dia, pulse]);
+  }, [type, sugar, unit, timing, sys, dia, pulse, value, units]);
   const tone = draft ? readingTone(draft) : null;
   const toneColor = tone === 'bad' ? c.bad : tone === 'warn' ? c.warn : c.good;
 
   const save = async () => {
     let fields: Partial<Reading>;
-    if (type === 'sugar') {
+    if (isMeasure(type)) {
+      // Unchanged text keeps the saved value, so opening a reading after switching units doesn't round it.
+      const same = saved?.value != null && value === formatMeasure(type, saved.value, units);
+      const v = same ? saved!.value! : parseMeasure(type, value, units);
+      if (v == null) {
+        const example = `${formatMeasure(type, measureInfo(type).example, units)} ${measureUnit(type, units)}`;
+        const swap = type === 'weight' || type === 'waist' || type === 'temperature' ? ' You can change the units in Settings, Features.' : '';
+        return popup('Check the number', `Type a number like ${example}.${swap}`);
+      }
+      fields = { value: v };
+    } else if (type === 'sugar') {
       const v = parseSugar(sugar, unit);
       if (v == null) return popup('Check the number', unit === 'mmol' ? 'Type the reading from your meter, like 6.4.' : 'Type the reading from your meter, like 112.');
       fields = { sugar: v, timing };
@@ -102,7 +125,7 @@ export default function LogReadingScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Stack.Screen options={{ title: type === 'bp' ? 'Blood pressure' : 'Blood sugar' }} />
+      <Stack.Screen options={{ title: readingTypeLabel(type) }} />
       <PageScroll contentContainerStyle={st.container} keyboardShouldPersistTaps="handled">
         <Text style={st.sub}>
           {med?.name ? `${med.name} · ` : ''}
@@ -110,7 +133,32 @@ export default function LogReadingScreen() {
           {p.time ? ` · due ${formatTime(p.time)}` : ''}
         </Text>
         <Card>
-          {type === 'sugar' ? (
+          {!fixed && types.length > 1 ? (
+            <Field label="What you measured">
+              <Select
+                title="What did you measure?"
+                value={type}
+                options={types.map((t) => ({ value: t, label: readingTypeLabel(t) }))}
+                onChange={(t) => {
+                  setPicked(t);
+                  setValue('');
+                }}
+              />
+            </Field>
+          ) : null}
+          {measure ? (
+            <Field label={`Reading (${measureUnit(measure.type, units)})`}>
+              <Input
+                key={measure.type}
+                value={value}
+                onChangeText={setValue}
+                placeholder={`e.g. ${formatMeasure(measure.type, measure.example, units)}`}
+                keyboardType={measure.unit[units].decimals ? 'decimal-pad' : 'number-pad'}
+                autoFocus={!saved}
+                style={st.big}
+              />
+            </Field>
+          ) : type === 'sugar' ? (
             <>
               <Field label={`Reading (${unitLabel(unit)})`}>
                 <Input value={sugar} onChangeText={setSugar} placeholder={unit === 'mmol' ? 'e.g. 6.4' : 'e.g. 112'} keyboardType="decimal-pad" autoFocus={!saved} style={st.big} />
@@ -138,14 +186,15 @@ export default function LogReadingScreen() {
               </Field>
             </>
           )}
-          {draft ? <Text style={[st.level, { color: toneColor }]}>{readingLevelLabel(draft)}</Text> : null}
+          {draft && readingLevelLabel(draft) ? <Text style={[st.level, { color: toneColor }]}>{readingLevelLabel(draft)}</Text> : null}
           <Field label="Measured at">
             <TimeButton value={time} onChange={setTime} />
           </Field>
           <Field label="Notes" style={{ marginBottom: 0 }}>
-            <Input value={note} onChangeText={setNote} placeholder={type === 'bp' ? 'e.g. left arm, after a walk' : 'e.g. after a big lunch'} multiline style={{ minHeight: 60, textAlignVertical: 'top' }} />
+            <Input value={note} onChangeText={setNote} placeholder={measure ? 'Anything worth remembering' : type === 'bp' ? 'e.g. left arm, after a walk' : 'e.g. after a big lunch'} multiline style={{ minHeight: 60, textAlignVertical: 'top' }} />
           </Field>
         </Card>
+        {measure && !saved ? <Text style={st.tip}>{measure.tip}</Text> : null}
         {type === 'bp' && !saved ? (
           <Text style={st.tip}>
             For a reliable number: sit quietly for 5 minutes with your back supported and feet flat, arm resting at heart level, before medicines, food or

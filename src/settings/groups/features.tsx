@@ -1,4 +1,5 @@
 import { CONDITIONS, featuresHere } from '../../domain/features';
+import { readingTypesOn } from '../../domain/measures';
 import { setFeature } from '../features';
 import { platform } from '../render';
 import { View } from 'react-native';
@@ -35,6 +36,27 @@ const sugarUnit: SettingItem = {
           <Chip label="mmol/L" selected={settings.sugarUnit === 'mmol'} onPress={() => update({ sugarUnit: 'mmol' })} />
         </View>
         <Text style={st.hint}>mg/dL is used in the UAE and the US; mmol/L in the UK and Europe.</Text>
+      </View>
+    );
+  },
+};
+
+const bodyUnits: SettingItem = {
+  id: 'bodyUnits',
+  title: 'Measurement units',
+  hint: 'Kilograms, centimetres and Celsius, or pounds, inches and Fahrenheit. Changing it converts everything already saved.',
+  keywords: ['kg', 'lb', 'pounds', 'cm', 'inches', 'celsius', 'fahrenheit', 'weight', 'temperature', 'waist', 'unit'],
+  feature: 'measurements',
+  Component: function BodyUnitsRow({ settings, update }) {
+    const st = useSettingStyles();
+    return (
+      <View style={{ paddingVertical: 8 }}>
+        <Text style={st.label}>Measurement units</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+          <Chip label="kg, cm, °C" selected={settings.bodyUnits !== 'us'} onPress={() => update({ bodyUnits: 'metric' })} />
+          <Chip label="lb, in, °F" selected={settings.bodyUnits === 'us'} onPress={() => update({ bodyUnits: 'us' })} />
+        </View>
+        <Text style={st.hint}>For weight, waist and temperature. Changing it converts everything already saved.</Text>
       </View>
     );
   },
@@ -85,12 +107,13 @@ export const featuresGroup: SettingsGroup = {
           id: 'readings',
           icon: 'stats-chart-outline',
           title: 'Readings',
-          hint: 'Every blood sugar and blood pressure reading, with averages.',
-          keywords: ['history', 'average', 'glucose', 'blood pressure', 'log'],
-          visible: (s) => s.features.sugarChecks || s.features.bpChecks,
+          hint: 'Everything you logged, like blood sugar, blood pressure and weight, with averages.',
+          keywords: ['history', 'average', 'glucose', 'blood pressure', 'weight', 'temperature', 'oxygen', 'log'],
+          visible: (s) => readingTypesOn(s.features).length > 0,
           href: '/readings',
         }),
         sugarUnit,
+        bodyUnits,
       ],
     },
   ],

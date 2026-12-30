@@ -2,9 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import {
+  chartFloor,
   coverageText,
   dailySeries,
+  formatMetric,
   formatStat,
+  isReadingMetric,
   metricInfo,
   metricPoints,
   metricUnit,
@@ -24,6 +27,7 @@ import {
 } from '../domain/dashboard';
 import { addDays, type DateKey } from '../domain/dates';
 import type { Settings } from '../domain/types';
+import { isMeasure } from '../domain/measures';
 import { healthReadOn, saveDashboard } from '../hooks/useDashboard';
 import { makeStyles, useTheme, type Palette } from '../theme';
 import { DateButton } from './Pickers';
@@ -109,18 +113,20 @@ export function MetricCard({
   const points = metricPoints(id, data, from, to);
   const used = statFor(id, stat);
   const value = summarize(id, points, used);
-  const opts = { sugarUnit: settings.sugarUnit };
+  const opts = { sugarUnit: settings.sugarUnit, bodyUnits: settings.bodyUnits };
   const days = rangeDays(from, to);
   const text = needsHealth || !loaded ? '–' : formatStat(id, value, used, opts);
   const unit = id === 'meds' && used === 'total' ? 'doses' : metricUnit(id, opts);
-  const label = days === 1 && id !== 'sugar' && id !== 'bp' ? rangeText(from, to, today) : statLabel(used);
+  const label = days === 1 && !isReadingMetric(id) ? rangeText(from, to, today) : statLabel(used);
   const series = days > 1 ? dailySeries(points, from, to, 31) : [];
   const sub = needsHealth
     ? 'Connect Samsung Health in Settings'
     : id === 'mood' && value.value != null && used !== 'range'
       ? moodWord(value.value)
       : loaded
-        ? coverageText(id, points, from, to)
+        ? isMeasure(id) && points.length > 1
+          ? `${coverageText(id, points, from, to)}, latest ${formatMetric(id, points[points.length - 1].value, null, opts)}`
+          : coverageText(id, points, from, to)
         : '';
 
   return (
@@ -145,7 +151,7 @@ export function MetricCard({
         {text}
         {unit && text !== '–' ? <Text style={s.unit}> {unit}</Text> : null}
       </Text>
-      {series.length > 1 && points.length > 0 ? <Spark series={series} color={color} pair={id === 'bp'} /> : null}
+      {series.length > 1 && points.length > 0 ? <Spark series={series} color={color} pair={id === 'bp'} floor={chartFloor(id, series)} /> : null}
       {sub ? (
         <Text style={s.sub} numberOfLines={2}>
           {sub}
@@ -156,11 +162,11 @@ export function MetricCard({
 }
 
 /** Tiny bars, one per day (or per few days on long ranges). Always as wide as the card. */
-function Spark({ series, color, pair }: { series: { value: number | null; value2: number | null }[]; color: string; pair?: boolean }) {
+function Spark({ series, color, pair, floor = 0 }: { series: { value: number | null; value2: number | null }[]; color: string; pair?: boolean; floor?: number }) {
   const c = useTheme();
   const vals = series.map((d) => d.value).filter((v): v is number => v != null);
   const max = Math.max(...vals, 1);
-  const min = pair ? Math.min(...series.map((d) => d.value2).filter((v): v is number => v != null), max) * 0.9 : 0;
+  const min = pair ? Math.min(...series.map((d) => d.value2).filter((v): v is number => v != null), max) * 0.9 : floor;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 34, gap: series.length > 20 ? 1 : 3, marginTop: 8 }}>
       {series.map((d, i) => {
@@ -182,6 +188,7 @@ export function BarChart({
   series,
   color,
   pair,
+  floor = 0,
   format,
   firstLabel,
   lastLabel,
@@ -189,6 +196,8 @@ export function BarChart({
   series: { date: DateKey; value: number | null; value2: number | null }[];
   color: string;
   pair?: boolean;
+  /** Where the bars start, when not at zero. */
+  floor?: number;
   format: (v: number) => string;
   firstLabel: string;
   lastLabel: string;
@@ -199,7 +208,7 @@ export function BarChart({
   if (!vals.length) return null;
   const max = Math.max(...vals);
   const lows = series.map((d) => d.value2).filter((v): v is number => v != null);
-  const min = pair && lows.length ? Math.min(...lows) * 0.9 : 0;
+  const min = pair && lows.length ? Math.min(...lows) * 0.9 : floor;
   const span = max - min || 1;
   return (
     <View>
@@ -216,6 +225,7 @@ export function BarChart({
           );
         })}
       </View>
+      {floor > 0 ? <Text style={s.axis}>{format(floor)}</Text> : null}
       <View style={s.axisRow}>
         <Text style={s.axis}>{firstLabel}</Text>
         <Text style={s.axis}>{lastLabel}</Text>

@@ -6,6 +6,18 @@ every screen, light and dark, are in [docs/screenshots](docs/screenshots).
 <!-- Each "## x.y" heading becomes a release named vx.y.0. "commit:" pins the release to
      an older commit; without it the release points at the merge that added the heading. -->
 
+## 0.23
+
+Log weight, body fat, waist, temperature, blood oxygen, pulse, breathing rate and peak flow, next to blood sugar and blood pressure.
+
+### Measurements
+- Turn on Measurements in Settings, Features. Then tap Log a measurement on the Health tab and pick what you measured.
+- The first reading of each kind adds its card to the Health tab, with the same dates, averages and charts as the other cards.
+- Readings now lists every kind, with the latest, average, lowest and highest, and the change for weight, body fat and waist.
+- Temperature, blood oxygen, pulse and breathing rate say when a reading is outside the usual range, and what to do when oxygen or temperature is very low.
+- Choose kg, cm and °C or lb, in and °F in Settings, Features.
+- The doctor report includes measurements when you tick Include my readings.
+
 ## 0.22
 
 The phone app has a full-width navigation bar and updated forms and settings. Home puts doses taken and doses taken on time above the schedule. Find longer-term trends under Insights.

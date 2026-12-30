@@ -8,7 +8,7 @@ If you take one pill a day, a phone alarm is probably enough. Once it's five med
 
 Sabr (صبر, "patience") is a free, open-source Android health tracker from Silsila Labs. It's a simple, private replacement for Samsung Health's Medications feature, which isn't available in every country (including the UAE, where this app started).
 
-Track medicines, supplements, CPAP and other machines, blood sugar and blood pressure checks, mood, and fasting schedules in Ramadan. Setup asks what you need, and everything else stays off until you turn it on.
+Track medicines, supplements, CPAP and other machines, blood sugar and blood pressure checks, weight and other measurements, mood, and fasting schedules in Ramadan. Setup asks what you need, and everything else stays off until you turn it on.
 
 <p align="center">
   <img src="docs/screenshots/latest/today.png" width="200" alt="Today screen" />

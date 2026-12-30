@@ -5,6 +5,7 @@ import { summarizeDay, trackedFrom, type DaySummary } from '../domain/progress';
 import { getTimeRules, indexLogs, setTimeRules } from '../domain/schedule';
 import { normalizeFeatures, normalizeProfile, type InUse } from '../domain/features';
 import { cleanDashboard } from '../domain/dashboard';
+import { MEASURES } from '../domain/measures';
 import { DEFAULT_SETTINGS, type DayNote, type MachineNight, type Reading, type DoseLog, type DoseStatus, type Medication, type Settings } from '../domain/types';
 
 // ---- change notifications so screens refresh after any write ----
@@ -342,12 +343,17 @@ export function saveNight(n: MachineNight) {
   changed();
 }
 
-// ---- readings (blood sugar, blood pressure) ----
+// ---- readings (blood sugar, blood pressure, measurements) ----
 
 export function getReadings(from: DateKey, to: DateKey, type?: Reading['type']): Reading[] {
   const rows = getDb().getAllSync<{ data: string }>('SELECT data FROM reading WHERE date >= ? AND date <= ? ORDER BY at', from, to);
   const all = rows.map((r) => JSON.parse(r.data) as Reading);
   return type ? all.filter((r) => r.type === type) : all;
+}
+
+/** Whether anything of this kind was ever logged. */
+export function hasReading(type: Reading['type']): boolean {
+  return getDb().getFirstSync<{ n: number }>("SELECT COUNT(*) AS n FROM reading WHERE json_extract(data, '$.type') = ?", type)!.n > 0;
 }
 
 export function getReading(id: string): Reading | null {
@@ -546,6 +552,7 @@ export function inUseNow(): InUse {
     hasMachines: meds.some((m) => m.machine != null),
     hasSugarChecks: meds.some((m) => m.check?.type === 'sugar'),
     hasBpChecks: meds.some((m) => m.check?.type === 'bp'),
+    hasMeasurements: MEASURES.some((m) => hasReading(m.type)),
     hasMoodNotes: notes.some((r) => (JSON.parse(r.data) as DayNote).mood != null),
     healthConnect: s.healthConnect,
     ramadan: s.ramadan.enabled,

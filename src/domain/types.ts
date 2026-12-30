@@ -184,6 +184,11 @@ export function countsForStreak(med: (Pick<Medication, 'supplement' | 'machine'>
 
 export type CheckType = 'sugar' | 'bp';
 
+/** Measurements typed in now and then, without a reminder. See measures.ts. */
+export type MeasureType = 'weight' | 'bodyFat' | 'waist' | 'temperature' | 'oxygen' | 'pulse' | 'breathing' | 'peakFlow';
+
+export type ReadingType = CheckType | MeasureType;
+
 /** When a blood sugar reading is taken, relative to meals. */
 export type SugarTiming = 'fasting' | 'beforeMeal' | 'afterMeal' | 'bedtime' | 'random';
 
@@ -193,10 +198,10 @@ export interface CheckInfo {
   timing?: SugarTiming | null;
 }
 
-/** One blood sugar or blood pressure reading. Kept on the phone (and in encrypted backups) only. */
+/** One blood sugar, blood pressure or other measurement. Kept on the phone (and in encrypted backups) only. */
 export interface Reading {
   id: string;
-  type: CheckType;
+  type: ReadingType;
   /** ISO timestamp of when it was measured. */
   at: string;
   date: DateKey;
@@ -209,6 +214,8 @@ export interface Reading {
   systolic?: number | null;
   diastolic?: number | null;
   pulse?: number | null;
+  /** Measurements: always kg, cm, °C, %, or a count a minute (L/min for peak flow), whatever unit is shown. */
+  value?: number | null;
   note?: string;
 }
 
@@ -363,6 +370,8 @@ export interface Settings {
   profile: HealthProfile;
   /** How blood sugar is shown and typed in. Readings are always stored in mg/dL. */
   sugarUnit: 'mgdl' | 'mmol';
+  /** Units for measurements: kg, cm and °C, or lb, in and °F. Saved values are always metric. */
+  bodyUnits: 'metric' | 'us';
   /** Setup (or, after updating, the one-time "choose your features" screen) has been finished or skipped. */
   setupDone: boolean;
   /** The Health tab's cards, their order, and the dates and stat it shows. */
@@ -448,6 +457,7 @@ export const DEFAULT_SETTINGS: Settings = {
   features: DEFAULT_FEATURES,
   profile: EMPTY_PROFILE,
   sugarUnit: 'mgdl',
+  bodyUnits: 'metric',
   setupDone: false,
   dashboard: DEFAULT_DASHBOARD,
 };

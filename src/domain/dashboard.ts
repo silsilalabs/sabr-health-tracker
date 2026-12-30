@@ -2,13 +2,14 @@ import { formatSugar, type SugarUnit } from './checks';
 import { addDays, diffDays, eachDay, monthName, parseDateKey, type DateKey } from './dates';
 import type { FeatureId } from './features';
 import { formatSleep, formatSteps, type HealthDay } from './health';
+import { formatMeasure, isMeasure, MEASURES, measureUnit, type BodyUnits } from './measures';
 import type { DaySummary } from './progress';
-import type { DayNote, Reading } from './types';
+import type { DayNote, MeasureType, Reading, ReadingType } from './types';
 
 // The Health tab: a dashboard of cards, one per kind of health data, over a date or a range
 // of dates. Everything here is worked out on the phone from data that is already there.
 
-export type MetricId = 'meds' | 'steps' | 'sleep' | 'heart' | 'mood' | 'sugar' | 'bp' | 'cpap';
+export type MetricId = 'meds' | 'steps' | 'sleep' | 'heart' | 'mood' | 'cpap' | ReadingType;
 
 /** How a range of values is boiled down to one. */
 export type StatKind = 'avg' | 'median' | 'min' | 'max' | 'range' | 'total';
@@ -53,11 +54,22 @@ export const METRICS: MetricInfo[] = [
   { id: 'mood', title: 'Mood', icon: 'happy', color: 'warn', feature: 'mood', fromHealth: false, stats: COMMON, hint: 'How your days felt' },
   { id: 'sugar', title: 'Blood sugar', icon: 'water', color: 'ice', feature: 'sugarChecks', fromHealth: false, stats: COMMON, hint: 'Your sugar readings' },
   { id: 'bp', title: 'Blood pressure', icon: 'speedometer', color: 'flame', feature: 'bpChecks', fromHealth: false, stats: COMMON, hint: 'Your blood pressure readings' },
+  ...MEASURES.map((m): MetricInfo => ({ id: m.type, title: m.label, icon: m.icon, color: m.color, feature: 'measurements', fromHealth: false, stats: COMMON, hint: m.hint })),
   { id: 'cpap', title: 'CPAP', icon: 'pulse', color: 'primary', feature: 'machines', fromHealth: false, stats: [...COMMON, 'total'], hint: 'Hours on the machine each night' },
 ];
 
+/** Units the values are shown in. */
+export interface UnitOptions {
+  sugarUnit?: SugarUnit;
+  bodyUnits?: BodyUnits;
+}
+
+/** Cards made of readings, which can have several a day. */
+export const isReadingMetric = (id: MetricId): id is ReadingType => id === 'sugar' || id === 'bp' || isMeasure(id);
+
 export const DEFAULT_DASHBOARD: DashboardSettings = {
-  cards: METRICS.map((m) => m.id),
+  // A measurement gets its card with its first reading, so nobody starts with a row of empty ones.
+  cards: METRICS.filter((m) => !isMeasure(m.id)).map((m) => m.id),
   range: '7d',
   from: null,
   to: null,
@@ -169,8 +181,16 @@ export interface Point {
 
 const inRange = (d: DateKey, from: DateKey, to: DateKey) => d >= from && d <= to;
 
+function measurePoints(type: MeasureType, readings: Reading[], from: DateKey, to: DateKey): Point[] {
+  return readings
+    .filter((r) => r.type === type && r.value != null && inRange(r.date, from, to))
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
+    .map((r) => ({ date: r.date, value: r.value! }));
+}
+
 /** The raw values of one metric between two days, oldest first. */
 export function metricPoints(id: MetricId, data: DashboardData, from: DateKey, to: DateKey): Point[] {
+  if (isMeasure(id)) return measurePoints(id, data.readings, from, to);
   const out: Point[] = [];
   switch (id) {
     case 'meds':
@@ -283,7 +303,8 @@ export function summarize(id: MetricId, points: Point[], wanted: StatKind): Stat
 }
 
 /** Formats one value of a metric, without its unit. */
-export function formatMetric(id: MetricId, v: number, v2?: number | null, opts: { sugarUnit?: SugarUnit } = {}): string {
+export function formatMetric(id: MetricId, v: number, v2?: number | null, opts: UnitOptions = {}): string {
+  if (isMeasure(id)) return formatMeasure(id, v, opts.bodyUnits ?? 'metric');
   switch (id) {
     case 'meds':
       return `${Math.round(v)}%`;
@@ -304,7 +325,8 @@ export function formatMetric(id: MetricId, v: number, v2?: number | null, opts: 
   }
 }
 
-export function metricUnit(id: MetricId, opts: { sugarUnit?: SugarUnit } = {}): string {
+export function metricUnit(id: MetricId, opts: UnitOptions = {}): string {
+  if (isMeasure(id)) return measureUnit(id, opts.bodyUnits ?? 'metric');
   switch (id) {
     case 'steps':
       return 'steps';
@@ -325,7 +347,7 @@ export function metricUnit(id: MetricId, opts: { sugarUnit?: SugarUnit } = {}): 
 export const moodWord = (v: number) => ['Awful', 'Bad', 'Okay', 'Good', 'Great'][Math.max(0, Math.min(4, Math.round(v) - 1))];
 
 /** A summed-up value as text, e.g. "7h 10m", "62 to 71" or "12 of 14". */
-export function formatStat(id: MetricId, s: StatValue, wanted: StatKind, opts: { sugarUnit?: SugarUnit } = {}): string {
+export function formatStat(id: MetricId, s: StatValue, wanted: StatKind, opts: UnitOptions = {}): string {
   if (s.value == null) return '–';
   const stat = statFor(id, wanted);
   if (id === 'meds' && stat === 'total') return `${s.value} of ${s.value2 ?? 0}`;
@@ -362,9 +384,22 @@ export function dailySeries(points: Point[], from: DateKey, to: DateKey, maxBars
   return out;
 }
 
+/**
+ * Where the bars start. Weight, temperature and the like only move a little around a large
+ * number, so bars from zero would all look the same height; theirs start just under the lowest.
+ */
+export function chartFloor(id: MetricId, series: { value: number | null }[]): number {
+  if (!isMeasure(id)) return 0;
+  const vs = series.map((d) => d.value).filter((v): v is number => v != null);
+  if (!vs.length) return 0;
+  const min = Math.min(...vs);
+  const max = Math.max(...vs);
+  return Math.max(0, min - (max - min || max * 0.1) / 2);
+}
+
 /** "5 of 7 days" or "12 readings". */
 export function coverageText(id: MetricId, points: Point[], from: DateKey, to: DateKey): string {
-  if (id === 'sugar' || id === 'bp') return points.length === 1 ? '1 reading' : `${points.length} readings`;
+  if (isReadingMetric(id)) return points.length === 1 ? '1 reading' : `${points.length} readings`;
   const days = rangeDays(from, to);
   if (days === 1) return points.length ? '' : 'Nothing yet';
   const n = new Set(points.map((p) => p.date)).size;
