@@ -1,49 +1,13 @@
 /**
  * A tiny client for PocketBase: the Sabr server, or one you run yourself. Only used when
- * you turn sync on. Everything stored is already encrypted on the phone (see crypto.ts).
+ * you turn sync on. Vaults are already encrypted on the phone (see crypto.ts); only what you
+ * pick for the API is stored readable.
  *
  * Server setup: server/README.md. One collection, "vaults":
  *   owner (relation to users), kind ("backup" | "share"), data (encrypted text).
  */
-
-export type Fetch = typeof fetch;
-
-export interface Session {
-  server: string;
-  token: string;
-  userId: string;
-  email: string;
-}
-
-export class SyncError extends Error {
-  constructor(
-    message: string,
-    readonly status = 0,
-  ) {
-    super(message);
-  }
-}
-
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-/** A clean https:// address (http:// only for this computer, in development), or a SyncError. */
-export function normalizeServer(url: string): string {
-  let s = url.trim().replace(/\/+$/, '');
-  if (!s.includes('://')) s = `https://${s}`;
-  let u: URL;
-  try {
-    u = new URL(s);
-  } catch {
-    throw new SyncError('That does not look like a valid server address.');
-  }
-  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && LOOPBACK.has(u.hostname))) {
-    throw new SyncError('Server address must use https:// so your sign-in and data stay protected in transit.');
-  }
-  if (u.username || u.password || u.search || u.hash || s.includes('?') || s.includes('#')) {
-    throw new SyncError('Server address must not include a sign-in, "?" or "#". Use just the address.');
-  }
-  return u.origin + u.pathname.replace(/\/+$/, '');
-}
+import type { ApiScope, PublishedDoc } from '../domain/publish';
+import { normalizeServer, SyncError, type ApiKeyInfo, type Backend, type Fetch, type Session, type Vault } from './backend';
 
 async function call<T>(f: Fetch, url: string, init: RequestInit & { token?: string } = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -75,16 +39,16 @@ async function call<T>(f: Fetch, url: string, init: RequestInit & { token?: stri
   return body as T;
 }
 
-export async function signIn(f: Fetch, server: string, email: string, password: string): Promise<Session> {
+async function signIn(f: Fetch, server: string, email: string, password: string): Promise<Session> {
   const s = normalizeServer(server);
   const r = await call<{ token: string; record: { id: string; email: string } }>(f, `${s}/api/collections/users/auth-with-password`, {
     method: 'POST',
     body: JSON.stringify({ identity: email.trim(), password }),
   });
-  return { server: s, token: r.token, userId: r.record.id, email: r.record.email ?? email.trim() };
+  return { backend: 'pocketbase', server: s, token: r.token, userId: r.record.id, email: r.record.email ?? email.trim() };
 }
 
-export async function signUp(f: Fetch, server: string, email: string, password: string): Promise<Session> {
+async function signUp(f: Fetch, server: string, email: string, password: string): Promise<Session> {
   const s = normalizeServer(server);
   await call(f, `${s}/api/collections/users/records`, {
     method: 'POST',
@@ -94,76 +58,121 @@ export async function signUp(f: Fetch, server: string, email: string, password: 
 }
 
 /** Extends the session; tokens otherwise expire after the server's set time. */
-export async function refresh(f: Fetch, session: Session): Promise<Session> {
+async function refresh(f: Fetch, session: Session): Promise<Session> {
   const r = await call<{ token: string }>(f, `${session.server}/api/collections/users/auth-refresh`, { method: 'POST', token: session.token });
   return { ...session, token: r.token };
 }
 
-interface VaultRecord {
-  id: string;
-  kind: 'backup' | 'share';
-  data: string;
-  updated: string;
-}
-
 /** Creates or replaces your vault of a kind. Returns its record id. */
-export async function putVault(f: Fetch, session: Session, kind: VaultRecord['kind'], data: string, id?: string | null): Promise<string> {
+async function putVault(f: Fetch, session: Session, kind: Vault['kind'], data: string, id?: string | null): Promise<string> {
   const base = `${session.server}/api/collections/vaults/records`;
   if (id) {
     try {
-      const r = await call<VaultRecord>(f, `${base}/${encodeURIComponent(id)}`, { method: 'PATCH', token: session.token, body: JSON.stringify({ data }) });
+      const r = await call<Vault>(f, `${base}/${encodeURIComponent(id)}`, { method: 'PATCH', token: session.token, body: JSON.stringify({ data }) });
       return r.id;
     } catch (e) {
       if (!(e instanceof SyncError) || e.status !== 404) throw e;
     }
   }
-  const r = await call<VaultRecord>(f, base, { method: 'POST', token: session.token, body: JSON.stringify({ owner: session.userId, kind, data }) });
+  const r = await call<Vault>(f, base, { method: 'POST', token: session.token, body: JSON.stringify({ owner: session.userId, kind, data }) });
   return r.id;
 }
 
 /** All your vaults of a kind, newest first. */
-export async function listVaults(f: Fetch, session: Session, kind: VaultRecord['kind']): Promise<VaultRecord[]> {
+async function listVaults(f: Fetch, session: Session, kind: Vault['kind']): Promise<Vault[]> {
   const q = encodeURIComponent(`kind="${kind}"`);
-  const r = await call<{ items: VaultRecord[] }>(f, `${session.server}/api/collections/vaults/records?filter=${q}&sort=-updated&perPage=50`, {
+  const r = await call<{ items: Vault[] }>(f, `${session.server}/api/collections/vaults/records?filter=${q}&sort=-updated&perPage=50`, {
     token: session.token,
   });
   return r.items;
 }
 
 /** Reads a shared vault. No account needed: knowing the id is the permission, and the key unlocks it. */
-export async function getShared(f: Fetch, server: string, id: string): Promise<{ data: string; updated: string }> {
-  const r = await call<VaultRecord>(f, `${normalizeServer(server)}/api/collections/vaults/records/${encodeURIComponent(id)}`);
+async function getShared(f: Fetch, server: string, id: string): Promise<{ data: string; updated: string }> {
+  const r = await call<Vault>(f, `${normalizeServer(server)}/api/collections/vaults/records/${encodeURIComponent(id)}`);
   return { data: r.data, updated: r.updated };
 }
 
-export async function deleteVault(f: Fetch, session: Session, id: string): Promise<void> {
+const deleteVault = (f: Fetch, session: Session, id: string) => remove(f, session, 'vaults', id);
+
+async function remove(f: Fetch, session: Session, collection: string, id: string): Promise<void> {
   try {
-    await call(f, `${session.server}/api/collections/vaults/records/${encodeURIComponent(id)}`, { method: 'DELETE', token: session.token });
+    await call(f, `${session.server}/api/collections/${collection}/records/${encodeURIComponent(id)}`, { method: 'DELETE', token: session.token });
   } catch (e) {
     if (!(e instanceof SyncError) || e.status !== 404) throw e;
   }
 }
 
-// ---- share codes ----
+// ---- API: collections "api_data" and "api_keys", answered by pb_hooks/api.pb.js ----
 
-/** Everything a caregiver needs to follow you: where, which record, and the key. */
-export interface ShareCode {
-  server: string;
+const apiUrl = (server: string) => `${server}/api/sabr/v1`;
+
+/** A whole collection of your own records. A server without it has not been updated for the API. */
+async function listAll<T>(f: Fetch, session: Session, collection: string, fields: string, sort: string): Promise<T[]> {
+  try {
+    const r = await call<{ items: T[] }>(f, `${session.server}/api/collections/${collection}/records?perPage=200&sort=${sort}&fields=${fields}`, { token: session.token });
+    return r.items;
+  } catch (e) {
+    if (e instanceof SyncError && e.status === 404) throw new SyncError('This server is not set up for API keys yet. Update its pb_migrations and pb_hooks folders first.', 404);
+    throw e;
+  }
+}
+
+const listPublished = (f: Fetch, session: Session) =>
+  listAll<{ id: string; scope: ApiScope; month: string }>(f, session, 'api_data', 'id,scope,month', 'month');
+
+async function putPublished(f: Fetch, session: Session, doc: PublishedDoc, id?: string | null): Promise<string> {
+  const base = `${session.server}/api/collections/api_data/records`;
+  if (id) {
+    try {
+      await call(f, `${base}/${encodeURIComponent(id)}`, { method: 'PATCH', token: session.token, body: JSON.stringify({ rows: doc.rows }) });
+      return id;
+    } catch (e) {
+      if (!(e instanceof SyncError) || e.status !== 404) throw e;
+    }
+  }
+  return (await call<{ id: string }>(f, base, { method: 'POST', token: session.token, body: JSON.stringify({ owner: session.userId, ...doc }) })).id;
+}
+
+interface KeyRecord {
   id: string;
-  key: string;
+  name: string;
+  preview: string;
+  scopes: ApiScope[];
+  expires: string;
+  last_used: string;
 }
 
-const PREFIX = 'MT1:';
+/** PocketBase writes times as "2026-12-01 10:00:00.000Z", and an empty one as "". */
+const iso = (t: string) => (t ? t.replace(' ', 'T') : null);
+const keyInfo = (r: KeyRecord): ApiKeyInfo => ({ id: r.id, name: r.name, preview: r.preview, scopes: r.scopes, expires: iso(r.expires), lastUsed: iso(r.last_used) });
 
-export function makeShareCode(c: ShareCode): string {
-  return PREFIX + [c.server.replace(/^https:\/\//, ''), c.id, c.key].join('~');
+async function listApiKeys(f: Fetch, session: Session): Promise<ApiKeyInfo[]> {
+  return (await listAll<KeyRecord>(f, session, 'api_keys', 'id,name,preview,scopes,expires,last_used', '-created')).map(keyInfo);
 }
 
-export function parseShareCode(text: string): ShareCode {
-  const m = text.trim().match(/MT1:([^\s]+)/);
-  if (!m) throw new Error('That is not a share code. It starts with MT1:');
-  const [server, id, key] = m[1].split('~');
-  if (!server || !id || !key) throw new Error('This share code is incomplete. Copy the whole code.');
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !/^[A-Za-z0-9_-]+=*$/.test(key)) throw new Error('This share code is damaged. Copy the whole code again.');
-  return { server: normalizeServer(server), id, key };
+async function createApiKey(f: Fetch, session: Session, key: Parameters<Backend['createApiKey']>[2]): Promise<ApiKeyInfo> {
+  const r = await call<KeyRecord>(f, `${session.server}/api/collections/api_keys/records`, {
+    method: 'POST',
+    token: session.token,
+    body: JSON.stringify({ owner: session.userId, name: key.name, preview: key.preview, key_hash: key.hash, scopes: key.scopes, expires: key.expires ?? '' }),
+  });
+  return keyInfo(r);
 }
+
+export const pocketbase: Backend = {
+  signIn,
+  signUp,
+  refresh,
+  putVault,
+  listVaults,
+  getShared,
+  deleteVault,
+  apiUrl,
+  listPublished,
+  putPublished,
+  deletePublished: (f, session, id) => remove(f, session, 'api_data', id),
+  listApiKeys,
+  createApiKey,
+  deleteApiKey: (f, session, id) => remove(f, session, 'api_keys', id),
+};

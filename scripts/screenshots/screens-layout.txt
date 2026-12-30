@@ -23,6 +23,7 @@ settings-devices settings/devices 3
 times times 2
 report report 2
 sync sync 2
+api-keys api-keys 1
 care care 2
 backup backup 2
 routines routines 2

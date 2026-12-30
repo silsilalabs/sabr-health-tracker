@@ -1,5 +1,6 @@
 import { DEFAULT_FEATURES, EMPTY_PROFILE, type FeatureFlags, type HealthProfile } from './features';
 import { DEFAULT_DASHBOARD, type DashboardSettings } from './dashboard';
+import type { ApiScope } from './publish';
 import type { DateKey, TimeOfDay } from './dates';
 
 export type SchedulePattern =
@@ -398,6 +399,8 @@ export interface SyncSettings {
   shareNames: boolean;
   /** The name caregivers see, e.g. "Mum". */
   shareAs: string;
+  /** Lets your own programs read what you pick, with API keys. Unlike everything else here, that data is readable on the server. */
+  api: { enabled: boolean; scopes: ApiScope[] };
 }
 
 export interface CareSettings {
@@ -439,7 +442,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onlineLookups: false,
   showMedNames: false,
   widgetShowNames: false,
-  sync: { enabled: false, backup: false, share: false, shareNames: false, shareAs: '' },
+  sync: { enabled: false, backup: false, share: false, shareNames: false, shareAs: '', api: { enabled: false, scopes: [] } },
   care: { alerts: true, graceMinutes: 30 },
   appLock: false,
   lockAfterMinutes: 1,

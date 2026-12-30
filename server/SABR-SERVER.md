@@ -14,10 +14,12 @@ The app expects it at `https://sabr-sync.danishali.dev` (`SABR_SERVER` in
   password itself is never sent.
 - `vaults` records: an encrypted backup and an encrypted caregiver status per phone.
   The keys exist only on the phones (and in share codes people hand out themselves).
+- `api_data` and `api_keys`, only for people who turned on the [API](API.md): the kinds of
+  data they picked, **readable**, and a hash of each key.
 - PocketBase's own request logs (IP address, time, path). Turn these down, below.
 
 So with full access to the machine, the database and the logs, you can see who has an
-account and how big and how fresh their data is, but not what's in it. The weak spot is
+account and how big and how fresh their data is, but not what's in it, apart from what someone picked for the API. The weak spot is
 a weak password: someone holding the database could try guesses offline, and each guess
 costs 200,000 rounds plus bcrypt. The app asks for at least 10 characters.
 
@@ -64,7 +66,7 @@ On the home server, in a new folder (say `~/sabr-sync`):
    `"API is healthy."`.
 
 Sign-ups stay open (anyone can make an account from the app). Each account can hold at
-most 6 vaults (`pb_hooks/limits.pb.js`), and each vault is at most 20 MB.
+most 6 vaults (`pb_hooks/limits.pb.js`), and each vault is at most 20 MB. Each can have 10 API keys.
 
 ## Keep it running
 

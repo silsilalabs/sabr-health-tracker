@@ -21,6 +21,7 @@ secretbox). The server stores:
 | Your account email and a hashed sign-in code | The email, yes. The code is made from your password on the phone; the password itself is never sent, and the code can't be turned back into it |
 | Your backup | No. Locked with a random key; that key is locked again with a second code made from your password, which never leaves the phone. Your recovery key opens it too |
 | Your shared status | No. Locked with a key that only exists in the share code you hand out |
+| What you pick for the [API](API.md) (nothing unless you turn it on) | **Yes**, so programs can read it. Deleted when you turn it off |
 | When each was last updated, and its size | Yes |
 
 Medicine names are not in the shared status at all unless you turn on "Include
@@ -86,12 +87,17 @@ encrypted status.
    **My own server**.
 2. Enter the server address (for example `pb.example.com`), your email and a password.
 3. Turn on what you want:
-   - **Keep an encrypted backup**. On a new phone, sign in with the same email and
+   - **Back up automatically**. It uploads by itself when something changes. On a new phone, sign in with the same email and
      password to restore it. Also tap **Show recovery key** and save it somewhere safe:
      it opens the backup if you lose the password. Without either, nobody can open it.
    - **Let someone see my doses**, then **Get share code** and send it to them. They
      paste it in Settings, **People I look after**. **Stop old codes working** makes a
      new code and cuts off everyone using the old one.
+   - **API keys** (Settings, Backup and sharing), to let your own programs read what you
+     pick. See [API.md](API.md).
+
+Updating a server from before 0.24: copy the newest `pb_migrations/` and `pb_hooks/` over
+the old ones and restart it.
 
 Turning sync off signs you out, stops all sharing, and can delete the server copies.
 **Fully local** (Settings, Privacy) pauses all of it without signing out.

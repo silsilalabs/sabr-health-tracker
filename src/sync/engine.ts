@@ -5,8 +5,13 @@
  * - Secrets (server sign-in, encryption keys, share codes you follow) live in the
  *   phone's secure keystore, never in the app database or its exports.
  * - Your status for caregivers is pushed a few seconds after any change.
- * - The backup is pushed a couple of minutes after changes, at most that often.
+ * - The backup uploads by itself: a couple of minutes after a change, when you leave the
+ *   app, after a dose is answered from a notification, the watch or a widget, and a few
+ *   times a day in the background. Each time it is skipped if nothing changed since the
+ *   last upload, and a failed upload is tried again the next time.
+ * - What the API may show (api.ts) goes up at the same moments.
  */
+import * as Crypto from 'expo-crypto';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
@@ -15,17 +20,15 @@ import { formatTime, timeFromDate, toDateKey } from '../domain/dates';
 import { indexLogs } from '../domain/schedule';
 import * as repo from '../db/repo';
 import { CHANNEL_ID } from '../notifications/reminders';
-import { assertCloudAllowed, cloudAllowed } from '../privacy';
+import { cloudAllowed } from '../privacy';
+import { publishApi, withdrawApi } from './api';
+import { makeShareCode, parseShareCode, SyncError, type Session, type ShareCode } from './backend';
 import { newKey, open, seal } from './crypto';
-import * as pb from './pocketbase';
+import { backendFor, f, freshSession, getJson, getSession, sessionExpired, setSession, withSession } from './session';
 import { buildStatus, nextAlerts, parseStatus, type CareStatus } from './status';
 import { accountKeys, packBackup, unpackBackup } from './vault';
 
-/** Every request goes through here, so Fully local can't be skipped by accident. */
-const f: pb.Fetch = (...a) => {
-  assertCloudAllowed();
-  return fetch(...a);
-};
+export { getSession, sessionExpired };
 
 /** The server Sabr's developer runs for anyone who wants a backup without running their own. */
 export const SABR_SERVER = 'https://sabr-sync.danishali.dev';
@@ -34,26 +37,11 @@ export const MIN_SABR_PASSWORD = 10;
 
 // ---- secrets ----
 
-const SESSION = 'sync_session';
 const BACKUP_KEY = 'sync_backup_key';
 const SHARE_KEY = 'sync_share_key';
 /** Made from your password at sign-in; unlocks the backup key. See vault.ts. */
 const WRAP_KEY = 'sync_wrap_key';
 const FOLLOWING = 'care_following';
-
-async function getJson<T>(key: string): Promise<T | null> {
-  const raw = await SecureStore.getItemAsync(key);
-  return raw ? (JSON.parse(raw) as T) : null;
-}
-
-export async function getSession(): Promise<pb.Session | null> {
-  return getJson<pb.Session>(SESSION);
-}
-
-async function setSession(s: pb.Session | null) {
-  if (s) await SecureStore.setItemAsync(SESSION, JSON.stringify(s));
-  else await SecureStore.deleteItemAsync(SESSION);
-}
 
 // One lookup per key at a time, so two callers never make two different keys.
 const pendingKeys = new Map<string, Promise<string>>();
@@ -84,6 +72,10 @@ export function backupKey(): Promise<string> {
   return keyFor(BACKUP_KEY);
 }
 
+/** Fingerprint of what was last uploaded, to skip uploads when nothing changed. Stays on the phone. */
+const BACKUP_HASH = 'sync_backup_hash';
+const BACKUP_ERROR = 'sync_backup_error';
+
 // ---- account ----
 
 export function isSabrServer(server: string | null | undefined): boolean {
@@ -97,31 +89,35 @@ export function isSabrServer(server: string | null | undefined): boolean {
  * Accounts made on your own server before 0.10 used the plain password; signing in to those
  * still works (that server is yours), they just need the recovery key to restore.
  */
-export async function connect(server: string, email: string, password: string, create: boolean): Promise<pb.Session> {
+export async function connect(server: string, email: string, password: string, create: boolean): Promise<Session> {
   const sabr = isSabrServer(server);
+  const backend = backendFor();
   if (sabr && password.length < MIN_SABR_PASSWORD) throw new Error(`Use a password of at least ${MIN_SABR_PASSWORD} characters.`);
   const keys = await accountKeys(email, password);
-  let s: pb.Session;
+  let s: Session;
   let wrap: string | null = keys.wrap;
   if (create) {
     try {
-      s = await pb.signUp(f, server, email, keys.auth);
+      s = await backend.signUp(f, server, email, keys.auth);
     } catch (e) {
-      if (e instanceof pb.SyncError && e.status === 400) throw new Error('Could not make the account. That email may already have one: try Sign in instead.');
+      if (e instanceof SyncError && e.status === 400) throw new Error('Could not make the account. That email may already have one: try Sign in instead.');
       throw e;
     }
   } else {
     try {
-      s = await pb.signIn(f, server, email, keys.auth);
+      s = await backend.signIn(f, server, email, keys.auth);
     } catch (e) {
-      if (sabr || !(e instanceof pb.SyncError) || e.status !== 400) throw e;
-      s = await pb.signIn(f, server, email, password);
+      if (sabr || !(e instanceof SyncError) || e.status !== 400) throw e;
+      s = await backend.signIn(f, server, email, password);
       wrap = null;
     }
   }
   if (wrap) await SecureStore.setItemAsync(WRAP_KEY, wrap);
   else await SecureStore.deleteItemAsync(WRAP_KEY);
   await setSession(s);
+  // The next backup goes up whole: the account, or the password locking it, may be new.
+  repo.deleteKv(BACKUP_HASH);
+  repo.deleteKv('sync_api_state');
   return s;
 }
 
@@ -130,18 +126,31 @@ export async function hasPasswordUnlock(): Promise<boolean> {
   return !!(await SecureStore.getItemAsync(WRAP_KEY));
 }
 
-/** Signs out and stops sharing. Your server copy is deleted too if `wipe` is set. */
-export async function disconnect(wipe: boolean) {
+/**
+ * Signs out and stops sharing. Your server copy is deleted too if `wipe` is set. `force` signs
+ * out on this phone only, for when the server no longer accepts the sign-in.
+ */
+export async function disconnect(wipe: boolean, force = false) {
   cancelTimers();
   await shareInFlight?.catch(() => {});
-  const s = await getSession();
+  await backupInFlight;
+  // Make sure the deletes below really happen, not just look like it to an expired sign-in.
+  const leaves = wipe || repo.getKv('share_id') || repo.getSettings().sync.api.enabled;
+  let s: Session | null = null;
+  if (!force) {
+    try {
+      s = await (leaves ? freshSession() : getSession());
+    } catch (e) {
+      throw new Error(`Could not remove your data from the server, so you are still signed in. ${e instanceof Error ? e.message : ''}`.trim());
+    }
+  }
   if (s && wipe) {
     // If a delete fails, stay signed in and keep the ids so it can be tried again.
     for (const k of ['backup_id', 'share_id']) {
       const id = repo.getKv(k);
       if (!id) continue;
       try {
-        await pb.deleteVault(f, s, id);
+        await backendFor(s.backend).deleteVault(f, s, id);
       } catch (e) {
         throw new Error(`Could not delete your copy on the server, so you are still signed in. ${e instanceof Error ? e.message : ''}`.trim());
       }
@@ -152,18 +161,23 @@ export async function disconnect(wipe: boolean) {
   const shareId = repo.getKv('share_id');
   if (s && shareId && !wipe) {
     try {
-      await pb.deleteVault(f, s, shareId);
+      await backendFor(s.backend).deleteVault(f, s, shareId);
     } catch (e) {
       throw new Error(`Could not remove your shared status from the server, so you are still signed in. ${e instanceof Error ? e.message : ''}`.trim());
     }
   }
+  // What the API shows is readable, so it never stays behind, and its keys stop working.
+  if (s && repo.getSettings().sync.api.enabled) await withdrawApi();
+  repo.deleteKv('sync_api_state');
   repo.deleteKv('backup_id');
+  repo.deleteKv(BACKUP_HASH);
+  repo.deleteKv(BACKUP_ERROR);
   repo.deleteKv('share_id');
   await forgetKey(SHARE_KEY);
   await SecureStore.deleteItemAsync(WRAP_KEY);
   await setSession(null);
   const st = repo.getSettings();
-  repo.saveSettings({ ...st, sync: { ...st.sync, enabled: false, backup: false, share: false } });
+  repo.saveSettings({ ...st, sync: { ...st.sync, enabled: false, backup: false, share: false, api: { enabled: false, scopes: [] } } });
 }
 
 /** Stops sharing: removes your status from the server so old codes stop working, and forgets the share key. */
@@ -173,10 +187,10 @@ export async function stopSharing(): Promise<void> {
   await shareInFlight?.catch(() => {});
   const shareId = repo.getKv('share_id');
   if (shareId) {
-    const s = await getSession();
+    const s = await freshSession();
     if (!s) throw new Error('Sign in to your server first, so your shared status can be removed.');
     try {
-      await pb.deleteVault(f, s, shareId);
+      await backendFor(s.backend).deleteVault(f, s, shareId);
     } catch (e) {
       throw new Error(`Could not remove your shared status from the server, so sharing is still on. ${e instanceof Error ? e.message : ''}`.trim());
     }
@@ -188,23 +202,15 @@ export async function stopSharing(): Promise<void> {
   repo.saveSettings({ ...st, sync: { ...st.sync, share: false } });
 }
 
-async function withSession<T>(fn: (s: pb.Session) => Promise<T>): Promise<T | null> {
-  const s = await getSession();
-  if (!s) return null;
-  try {
-    return await fn(s);
-  } catch (e) {
-    if (e instanceof pb.SyncError && (e.status === 401 || e.status === 403)) repo.setKv('sync_error', e.message, false);
-    throw e;
-  }
-}
-
 // ---- pushing ----
 
 function record(key: 'last_backup' | 'last_share', err?: unknown) {
-  if (err) repo.setKv('sync_error', err instanceof Error ? err.message : String(err), false);
+  // Kept apart, so a status that went through doesn't hide a backup that didn't.
+  const errorKey = key === 'last_backup' ? BACKUP_ERROR : 'sync_error';
+  if (err) repo.setKv(errorKey, err instanceof Error ? err.message : String(err), false);
   else {
     repo.setKv(key, new Date().toISOString(), false);
+    repo.deleteKv(errorKey);
     repo.deleteKv('sync_error');
   }
 }
@@ -228,7 +234,7 @@ export async function pushShare(): Promise<void> {
           showNames: st.sync.shareNames,
         });
         const data = seal(JSON.stringify(status), await keyFor(SHARE_KEY));
-        const id = await pb.putVault(f, s, 'share', data, repo.getKv('share_id'));
+        const id = await backendFor(s.backend).putVault(f, s, 'share', data, repo.getKv('share_id'));
         if (id !== repo.getKv('share_id')) repo.setKv('share_id', id, false);
         return true;
       });
@@ -245,20 +251,73 @@ export async function pushShare(): Promise<void> {
   }
 }
 
-export async function pushBackup(): Promise<void> {
-  const st = repo.getSettings();
-  if (!st.sync.enabled || !st.sync.backup || !cloudAllowed()) return;
+/** Settles when the uploads asked for so far are done. Never rejects. */
+let backupInFlight: Promise<void> = Promise.resolve();
+
+/**
+ * Uploads the backup if anything changed since the last upload, or always with `force`.
+ * One at a time: two first uploads at once would leave two backups on the server.
+ */
+export function pushBackup(force = false): Promise<void> {
+  backupInFlight = backupInFlight.then(() => uploadBackup(force));
+  return backupInFlight;
+}
+
+async function uploadBackup(force: boolean): Promise<void> {
   try {
+    const st = repo.getSettings();
+    if (!st.sync.enabled || !st.sync.backup || !cloudAllowed()) return;
+    const json = repo.exportAll();
+    const hash = await contentHash(json);
+    if (!force && hash === repo.getKv(BACKUP_HASH)) {
+      repo.deleteKv(BACKUP_ERROR);
+      return;
+    }
     const done = await withSession(async (s) => {
-      const data = packBackup(repo.exportAll(), await backupKey(), await SecureStore.getItemAsync(WRAP_KEY));
-      const id = await pb.putVault(f, s, 'backup', data, repo.getKv('backup_id'));
+      const data = packBackup(json, await backupKey(), await SecureStore.getItemAsync(WRAP_KEY));
+      const id = await backendFor(s.backend).putVault(f, s, 'backup', data, repo.getKv('backup_id'));
       if (id !== repo.getKv('backup_id')) repo.setKv('backup_id', id, false);
       return true;
     });
-    if (done) record('last_backup');
+    if (!done) return;
+    repo.setKv(BACKUP_HASH, hash, false);
+    record('last_backup');
   } catch (e) {
     record('last_backup', e);
   }
+}
+
+/** Brings the server up to date: the encrypted backup, and what the API may show. Never rejects. */
+export async function pushData(): Promise<void> {
+  await pushBackup();
+  await publishApi();
+}
+
+/** The same data always gives the same answer: the time it was exported doesn't count. */
+function contentHash(json: string): Promise<string> {
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, json.replace(/"exportedAt": "[^"]*"/, ''));
+}
+
+/** Turns on automatic backup and makes the first one. */
+export async function turnOnBackup(): Promise<void> {
+  // Read fresh: a restore may just have replaced the settings.
+  const st = repo.getSettings();
+  repo.saveSettings({ ...st, sync: { ...st.sync, enabled: true, backup: true } });
+  await pushBackup(true);
+}
+
+/** Why the last backup didn't go through, if it didn't. */
+export function backupError(): string | null {
+  return repo.getKv(BACKUP_ERROR);
+}
+
+const STUCK_AFTER_DAYS = 3;
+
+/** True when backups keep failing, not just while the phone is offline for a bit. */
+export function backupStuck(now = new Date()): boolean {
+  if (!repo.getSettings().sync.backup || !backupError()) return false;
+  const last = repo.getKv('last_backup');
+  return !last || now.getTime() - new Date(last).getTime() > STUCK_AFTER_DAYS * 86400_000;
 }
 
 interface FoundBackup {
@@ -279,7 +338,7 @@ async function findBackup(recoveryKey: string | null): Promise<FoundBackup | nul
   // Newest first, but this phone's own backup last: on a new phone that one may be a nearly
   // empty copy made before restoring. It's still used when it's the only one that opens.
   const mine = repo.getKv('backup_id');
-  const all = await pb.listVaults(f, s, 'backup');
+  const all = await backendFor(s.backend).listVaults(f, s, 'backup');
   for (const v of [...all.filter((x) => x.id !== mine), ...all.filter((x) => x.id === mine)]) {
     try {
       const { json, backupKey } = unpackBackup(v.data, { recoveryKey, wrap });
@@ -312,6 +371,7 @@ export async function restoreBackup(recoveryKey: string | null): Promise<void> {
   await forgetKey(BACKUP_KEY);
   await SecureStore.setItemAsync(BACKUP_KEY, found.backupKey);
   repo.setKv('backup_id', found.id, false);
+  repo.deleteKv(BACKUP_HASH);
   const st = repo.getSettings();
   repo.saveSettings({ ...st, sync: { ...keep, enabled: true } });
 }
@@ -322,17 +382,17 @@ export async function shareCode(): Promise<string | null> {
   const s = await getSession();
   const id = repo.getKv('share_id');
   if (!s || !id) return null;
-  return pb.makeShareCode({ server: s.server, id, key: await keyFor(SHARE_KEY) });
+  return makeShareCode({ server: s.server, id, key: await keyFor(SHARE_KEY) });
 }
 
 /** Makes a new share key and record, so old codes stop working. */
 export async function resetShare() {
-  const s = await getSession();
+  const s = await freshSession();
   const id = repo.getKv('share_id');
   if (id) {
     if (!s) throw new Error('Sign in to your server first, so the old code can be removed.');
     // Throws if the server can't be reached; the old id and key are kept so this can be retried.
-    await pb.deleteVault(f, s, id);
+    await backendFor(s.backend).deleteVault(f, s, id);
   }
   repo.deleteKv('share_id');
   await forgetKey(SHARE_KEY);
@@ -342,7 +402,7 @@ export async function resetShare() {
 // ---- following someone ----
 
 export interface Followed {
-  code: pb.ShareCode;
+  code: ShareCode;
   status: CareStatus | null;
   checkedAt: string | null;
   error?: string;
@@ -366,7 +426,7 @@ export function followingSnapshot(): Followed[] {
 export async function getFollowing(): Promise<Followed[]> {
   if (!following) {
     // Codes (with their keys) sit in the secure keystore; the last statuses we fetched in the app database.
-    const codes = (await getJson<pb.ShareCode[]>(FOLLOWING)) ?? [];
+    const codes = (await getJson<ShareCode[]>(FOLLOWING)) ?? [];
     const cached = JSON.parse(repo.getKv('care_status') ?? '{}') as Record<string, Omit<Followed, 'code'>>;
     following = codes.map((code) => {
       const c = cached[code.id];
@@ -386,7 +446,7 @@ async function setFollowing(list: Followed[]) {
 }
 
 export async function follow(text: string): Promise<Followed> {
-  const code = pb.parseShareCode(text);
+  const code = parseShareCode(text);
   const item = await check({ code, status: null, checkedAt: null });
   if (!item.status) throw new Error(item.error ?? 'Could not read this share.');
   const list = (await getFollowing()).filter((x) => x.code.id !== code.id);
@@ -402,11 +462,11 @@ export async function unfollow(id: string) {
 
 async function check(item: Followed): Promise<Followed> {
   try {
-    const r = await pb.getShared(f, item.code.server, item.code.id);
+    const r = await backendFor().getShared(f, item.code.server, item.code.id);
     const status = parseStatus(open(r.data, item.code.key));
     return { ...item, status, checkedAt: new Date().toISOString(), error: undefined };
   } catch (e) {
-    const msg = e instanceof pb.SyncError && e.status === 404 ? 'They stopped sharing, or made a new code.' : e instanceof Error ? e.message : String(e);
+    const msg = e instanceof SyncError && e.status === 404 ? 'They stopped sharing, or made a new code.' : e instanceof Error ? e.message : String(e);
     return { ...item, checkedAt: new Date().toISOString(), error: msg };
   }
 }
@@ -466,13 +526,21 @@ export function startSync() {
       if (shareTimer) clearTimeout(shareTimer);
       shareTimer = setTimeout(() => void pushShare(), 5_000);
     }
-    if (st.sync.backup && !backupTimer) {
+    if ((st.sync.backup || st.sync.api.enabled) && !backupTimer) {
       backupTimer = setTimeout(() => {
         backupTimer = null;
-        void pushBackup();
+        void pushData();
       }, 120_000);
     }
   });
+}
+
+/** Uploads a waiting backup now. Called when you leave the app, since Android may close it before the timer is up. */
+export function flushBackup(): Promise<void> {
+  if (!backupTimer) return Promise.resolve();
+  clearTimeout(backupTimer);
+  backupTimer = null;
+  return pushData();
 }
 
 /** One pass of everything that is turned on. Used on app open and by the background task. */
@@ -480,16 +548,8 @@ export async function syncNow(): Promise<void> {
   if (!cloudAllowed()) return;
   const st = repo.getSettings();
   if (st.sync.enabled) {
-    const s = await getSession();
-    if (s) {
-      try {
-        await setSession(await pb.refresh(f, s));
-      } catch {
-        // Reported by the push below if the session really is gone.
-      }
-    }
     await pushShare();
-    await pushBackup();
+    await pushData();
   }
   await refreshFollowing();
 }
