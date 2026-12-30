@@ -12,7 +12,7 @@ export type ApiScope = 'medicines' | 'doses' | 'readings' | 'mood' | 'nights';
 export const API_SCOPES: { scope: ApiScope; label: string; hint: string }[] = [
   { scope: 'medicines', label: 'Medicines', hint: 'Names, strengths, schedules and stock of what you take now.' },
   { scope: 'doses', label: 'Doses', hint: 'Each dose with the medicine name, and when you took, skipped or missed it.' },
-  { scope: 'readings', label: 'Readings', hint: 'Blood sugar, blood pressure and other readings you log.' },
+  { scope: 'readings', label: 'Readings', hint: 'Blood sugar, blood pressure, weight and other readings you log.' },
   { scope: 'mood', label: 'Mood and symptoms', hint: 'Without the words you write.' },
   { scope: 'nights', label: 'CPAP and machine nights', hint: 'Hours, events per hour and mask fit.' },
 ];

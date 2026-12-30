@@ -156,7 +156,7 @@ export function DoseRow({
   if (taken && check) {
     const tone = reading ? readingTone(reading) : 'good';
     status = reading
-      ? { text: `${formatReading(reading, settings.sugarUnit)} · ${readingLevelLabel(reading)}`, color: tone === 'good' ? c.good : tone === 'warn' ? c.warn : c.bad }
+      ? { text: `${formatReading(reading, settings.sugarUnit, settings.bodyUnits)} · ${readingLevelLabel(reading)}`, color: tone === 'good' ? c.good : tone === 'warn' ? c.warn : c.bad }
       : { text: `Done at ${formatTime(timeFromDate(new Date(log!.at)))}`, color: c.good };
   } else if (skipped && check) {
     status = { text: 'Not checked', color: c.muted };

@@ -71,6 +71,11 @@ describe('buildPublished', () => {
     expect(docs[2].rows).toEqual([{ date: '2026-12-02', mood: 3, symptoms: ['Headache'] }]);
   });
 
+  it('includes measurements with their metric value', () => {
+    const readings: Reading[] = [{ id: 'w', type: 'weight', at: '2026-12-03T05:00:00Z', date: '2026-12-03', value: 72.5 }];
+    expect(build(['readings'], { readings })[0].rows).toEqual([{ id: 'w', type: 'weight', at: '2026-12-03T05:00:00Z', date: '2026-12-03', value: 72.5 }]);
+  });
+
   it('keeps this month and the 12 before it', () => {
     const notes = ['2025-11-30', '2025-12-01', '2026-12-04'].map((date) => ({ date, mood: 3, symptoms: [], text: '' }));
     expect(build(['mood'], { notes }).map((d) => d.month)).toEqual(['2025-12', '2026-12']);

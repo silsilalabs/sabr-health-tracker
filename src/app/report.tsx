@@ -9,6 +9,7 @@ import { DateButton } from '../components/Pickers';
 import { Button, Card, Chip, Field, Input, SectionTitle, Text } from '../components/ui';
 import { addDays, formatDateLong, toDateKey, type DateKey } from '../domain/dates';
 import { buildReport, reportHtml } from '../domain/report';
+import { readingTypesOn } from '../domain/measures';
 import * as repo from '../db/repo';
 import { useMeds, useSettings } from '../hooks/useData';
 import { ToggleRow } from '../components/ToggleRow';
@@ -34,9 +35,9 @@ export default function ReportScreen() {
   const [to, setTo] = useState<DateKey>(today);
   const [name, setName] = useState(repo.getKv('report_name') ?? '');
   const [busy, setBusy] = useState(false);
-  // Blood sugar and blood pressure readings go in only when the person ticks it, for this report.
+  // Readings (blood sugar, blood pressure, measurements) go in only when the person ticks it, for this report.
   const [withReadings, setWithReadings] = useState(false);
-  const checksOn = settings.features.sugarChecks || settings.features.bpChecks;
+  const readingsOn = readingTypesOn(settings.features).length > 0;
 
   const pick = (key: (typeof RANGES)[number]['key']) => {
     setRange(key);
@@ -70,6 +71,7 @@ export default function ReportScreen() {
       windowMinutes: settings.onTimeWindowMinutes,
       readings: withReadings ? repo.getReadings(from, to) : undefined,
       sugarUnit: settings.sugarUnit,
+      bodyUnits: settings.bodyUnits,
     });
   };
 
@@ -120,13 +122,13 @@ export default function ReportScreen() {
             {formatDateLong(from)} to {formatDateLong(to)}
           </Text>
         )}
-        <Field label="Name on the report (optional)" style={{ marginTop: 14, marginBottom: checksOn ? 6 : 0 }}>
+        <Field label="Name on the report (optional)" style={{ marginTop: 14, marginBottom: readingsOn ? 6 : 0 }}>
           <Input value={name} onChangeText={setName} placeholder="Your name" autoCorrect={false} />
         </Field>
-        {checksOn ? (
+        {readingsOn ? (
           <ToggleRow
             label="Include my readings"
-            hint={`Blood sugar and blood pressure readings in this period${withReadings ? `: ${repo.getReadings(from, to).length} of them` : ''}, with averages.`}
+            hint={`Everything you measured in this period, like blood sugar, blood pressure and weight${withReadings ? `: ${repo.getReadings(from, to).length} of them` : ''}, with averages.`}
             value={withReadings}
             onChange={setWithReadings}
           />

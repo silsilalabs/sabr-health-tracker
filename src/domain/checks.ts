@@ -1,5 +1,6 @@
 import { addDays, weekdayOf, type DateKey, type TimeOfDay } from './dates';
 import type { HealthProfile } from './features';
+import { formatMeasureUnit, isMeasure, measureLevel, type BodyUnits } from './measures';
 import type { CheckInfo, CheckType, Medication, Reading, Schedule, SugarTiming } from './types';
 
 // Health checks: blood sugar and blood pressure. A check is stored as a Medication with
@@ -156,7 +157,8 @@ export function bpLevelLabel(l: BpLevel): string {
 }
 
 /** good = green, warn = amber, bad = red. */
-export function readingTone(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic'>): 'good' | 'warn' | 'bad' {
+export function readingTone(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic' | 'value'>): 'good' | 'warn' | 'bad' {
+  if (isMeasure(r.type)) return (r.value != null && measureLevel(r.type, r.value)?.tone) || 'good';
   if (r.type === 'sugar' && r.sugar != null) {
     const l = classifySugar(r.sugar, r.timing);
     return l === 'low' ? 'bad' : l === 'high' ? 'warn' : 'good';
@@ -168,14 +170,17 @@ export function readingTone(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'syst
   return 'good';
 }
 
-export function readingLevelLabel(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic'>): string {
+/** The level in a word or two. Empty for measurements without one, like weight. */
+export function readingLevelLabel(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic' | 'value'>): string {
+  if (isMeasure(r.type)) return (r.value != null && measureLevel(r.type, r.value)?.label) || '';
   if (r.type === 'sugar' && r.sugar != null) return sugarLevelLabel(classifySugar(r.sugar, r.timing));
   if (r.systolic != null && r.diastolic != null) return bpLevelLabel(classifyBp(r.systolic, r.diastolic));
   return '';
 }
 
-/** "112 mg/dL" or "128/82, pulse 70". */
-export function formatReading(r: Pick<Reading, 'type' | 'sugar' | 'systolic' | 'diastolic' | 'pulse'>, unit: SugarUnit): string {
+/** "112 mg/dL", "128/82, pulse 70" or "72.5 kg". */
+export function formatReading(r: Pick<Reading, 'type' | 'sugar' | 'systolic' | 'diastolic' | 'pulse' | 'value'>, unit: SugarUnit, bodyUnits: BodyUnits = 'metric'): string {
+  if (isMeasure(r.type)) return r.value != null ? formatMeasureUnit(r.type, r.value, bodyUnits) : '';
   if (r.type === 'sugar') return r.sugar != null ? formatSugar(r.sugar, unit) : '';
   if (r.systolic == null || r.diastolic == null) return '';
   return `${r.systolic}/${r.diastolic}${r.pulse != null ? `, pulse ${r.pulse}` : ''}`;
@@ -188,7 +193,7 @@ export interface Advice {
 }
 
 /** What to do now, for readings where that matters. Nothing for ordinary ones. */
-export function adviceFor(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic'>): Advice | null {
+export function adviceFor(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systolic' | 'diastolic' | 'value'>): Advice | null {
   if (r.type === 'sugar' && r.sugar != null && r.sugar < 70) {
     return {
       tone: 'bad',
@@ -201,6 +206,20 @@ export function adviceFor(r: Pick<Reading, 'type' | 'sugar' | 'timing' | 'systol
       tone: 'bad',
       title: 'Your blood pressure is very high',
       body: 'Sit quietly, wait a minute and measure again. If it is still above 180/120 and you have chest pain, shortness of breath, back pain, numbness, weakness, a change in vision or trouble speaking, call an ambulance (998 in the UAE). Without those, contact your doctor as soon as you can.',
+    };
+  }
+  if (r.type === 'oxygen' && r.value != null && measureLevel('oxygen', r.value)?.tone === 'bad') {
+    return {
+      tone: 'bad',
+      title: 'Your blood oxygen is low',
+      body: 'Warm your hands, sit still and measure again now. If it is still 92% or less, or you are short of breath, call an ambulance (998 in the UAE), unless your doctor told you that this is usual for you.',
+    };
+  }
+  if (r.type === 'temperature' && r.value != null && measureLevel('temperature', r.value)?.tone === 'bad') {
+    return {
+      tone: 'bad',
+      title: 'Your temperature is very low',
+      body: 'Measure again to be sure. A body temperature under 35 °C (95 °F) is an emergency: call an ambulance (998 in the UAE), and stay warm and dry while you wait.',
     };
   }
   return null;

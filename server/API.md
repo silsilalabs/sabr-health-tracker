@@ -52,7 +52,7 @@ curl -H "Authorization: Bearer sabr_..." \
 - `status` is `taken`, `skipped` (left out on purpose), `missed` (you said you didn't take it) or `unanswered` (a past dose with no answer).
 - `timing`, for taken doses, is `on_time`, `early` or `late`. Doses taken as needed have `as_needed` and no `time`.
 - `date` and `time` are the phone's local time. `taken_at` and `at` are UTC.
-- Blood sugar is always in mg/dL, whatever unit the app shows.
+- Each reading has a `type`. `sugar` has `sugar` in mg/dL and `timing`. `bp` has `systolic`, `diastolic` and maybe `pulse`. The others have a `value`: `weight` (kg), `bodyFat` (%), `waist` (cm), `temperature` (°C), `oxygen` (%), `pulse` and `breathing` (a minute), `peakFlow` (L/min). Units stay the same whatever the app shows.
 - Notes you write, photos, and sleep, steps and heart rate from Health Connect are never included.
 
 ### Errors

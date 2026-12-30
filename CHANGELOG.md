@@ -24,6 +24,18 @@ Server backups now look after themselves, and API keys let your own programs rea
 - Signing out and deleting the server copies could leave one behind if a backup was uploading at that moment.
 - When the server had signed a phone out, Sabr had no way to sign in again, and turning sharing off could look done when it wasn't.
 
+## 0.23
+
+Log weight, body fat, waist, temperature, blood oxygen, pulse, breathing rate and peak flow, next to blood sugar and blood pressure.
+
+### Measurements
+- Turn on Measurements in Settings, Features. Then tap Log a measurement on the Health tab and pick what you measured.
+- The first reading of each kind adds its card to the Health tab, with the same dates, averages and charts as the other cards.
+- Readings now lists every kind, with the latest, average, lowest and highest, and the change for weight, body fat and waist.
+- Temperature, blood oxygen, pulse and breathing rate say when a reading is outside the usual range, and what to do when oxygen or temperature is very low.
+- Choose kg, cm and °C or lb, in and °F in Settings, Features.
+- The doctor report includes measurements when you tick Include my readings.
+
 ## 0.22
 
 The phone app has a full-width navigation bar and updated forms and settings. Home puts doses taken and doses taken on time above the schedule. Find longer-term trends under Insights.

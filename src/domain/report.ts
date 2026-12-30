@@ -5,6 +5,7 @@ import { describeDose } from './dose';
 import { trackedFrom } from './progress';
 import { describeSchedule, dosesOn, dueAt, punctuality } from './schedule';
 import { bpStats, formatReading, readingLevelLabel, sugarStats, timingLabel, formatSugar, type SugarUnit } from './checks';
+import { formatMeasureUnit, isMeasure, MEASURES, measureStats, readingTypeLabel, type BodyUnits } from './measures';
 import type { DayNote, DoseLog, Medication, Reading } from './types';
 import { getNativePalette } from '@silsilalabs/tokens/native';
 
@@ -188,7 +189,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** A printable A4 page for the report. Plain HTML and CSS so it prints the same everywhere. */
 export function reportHtml(
   r: Report,
-  opts: { patient?: string; generatedAt: Date; windowMinutes: number; readings?: Reading[]; sugarUnit?: SugarUnit },
+  opts: { patient?: string; generatedAt: Date; windowMinutes: number; readings?: Reading[]; sugarUnit?: SugarUnit; bodyUnits?: BodyUnits },
 ): string {
   const range = `${formatDateLong(r.from)} to ${formatDateLong(r.to)}`;
   const medRows = r.meds
@@ -259,18 +260,22 @@ export function reportHtml(
   <table style="margin-top:6pt"><tr><th>Date</th><th class="n">Mood (1–5)</th><th>Symptoms</th><th>Note</th></tr>${noteRows}</table>`
       : ''
   }
-  ${opts.readings?.length ? readingsHtml(opts.readings, opts.sugarUnit ?? 'mgdl') : ''}
+  ${opts.readings?.length ? readingsHtml(opts.readings, opts.sugarUnit ?? 'mgdl', opts.bodyUnits ?? 'metric') : ''}
   <footer>Made with Sabr Health Tracker (sabr.silsilalabs.com) on ${formatDateLong(toDateKey(opts.generatedAt))}. "Late" means taken outside the on-time window (more than ${opts.windowMinutes} minutes from the scheduled time, or on another day). This report is based on what was logged in the app.</footer>
   </body></html>`;
 }
 
-/** Blood sugar and blood pressure readings, when the person chose to include them. */
-function readingsHtml(readings: Reading[], unit: SugarUnit): string {
+/** Blood sugar, blood pressure and other readings, when the person chose to include them. */
+function readingsHtml(readings: Reading[], unit: SugarUnit, bodyUnits: BodyUnits): string {
   const part = (type: Reading['type']) => {
     const xs = readings.filter((x) => x.type === type);
     if (!xs.length) return '';
     let summary = '';
-    if (type === 'sugar') {
+    if (isMeasure(type)) {
+      const st = measureStats(type, xs);
+      const show = (v: number | null) => (v == null ? '–' : esc(formatMeasureUnit(type, v, bodyUnits)));
+      summary = `${st.count} ${st.count === 1 ? 'reading' : 'readings'}, average ${show(st.average)}, lowest ${show(st.min)}, highest ${show(st.max)}, latest ${show(st.latest)}.`;
+    } else if (type === 'sugar') {
       const st = sugarStats(xs);
       summary = `${st.count} readings, average ${st.average != null ? formatSugar(st.average, unit) : '–'}. In range ${st.inRange}, above target ${st.high}, low ${st.low} (targets 80–130 fasting or before meals, under 180 after meals).`;
     } else {
@@ -281,11 +286,11 @@ function readingsHtml(readings: Reading[], unit: SugarUnit): string {
       .map((x) => {
         const at = new Date(x.at);
         const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
-        return `<tr><td>${formatDateLong(x.date)} ${formatTime(time)}</td><td>${esc(formatReading(x, unit))}</td><td>${esc(readingLevelLabel(x))}</td><td>${esc([type === 'sugar' ? timingLabel(x.timing) : '', x.note ?? ''].filter(Boolean).join(' · '))}</td></tr>`;
+        return `<tr><td>${formatDateLong(x.date)} ${formatTime(time)}</td><td>${esc(formatReading(x, unit, bodyUnits))}</td><td>${esc(readingLevelLabel(x))}</td><td>${esc([type === 'sugar' ? timingLabel(x.timing) : '', x.note ?? ''].filter(Boolean).join(' · '))}</td></tr>`;
       })
       .join('');
-    return `<h3>${type === 'sugar' ? 'Blood sugar' : 'Blood pressure'}</h3><div class="muted">${summary}</div>
+    return `<h3>${readingTypeLabel(type)}</h3><div class="muted">${summary}</div>
   <table style="margin-top:6pt"><tr><th>When</th><th>Reading</th><th>Level</th><th>Notes</th></tr>${rows}</table>`;
   };
-  return `<h2>Readings</h2>${part('sugar')}${part('bp')}`;
+  return `<h2>Readings</h2>${part('sugar')}${part('bp')}${MEASURES.map((m) => part(m.type)).join('')}`;
 }
