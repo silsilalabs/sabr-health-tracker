@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type DoseLog, type Medication } from '../../domain/types';
 import { slotKey, setTimeRules } from '../../domain/schedule';
 import { fromB64, newKey, open, seal, toB64 } from '../crypto';
-import { deleteVault, getShared, makeShareCode, normalizeServer, parseShareCode, putVault, signIn, type Fetch } from '../pocketbase';
+import { makeShareCode, normalizeServer, parseShareCode, type Fetch } from '../backend';
+import { pocketbase } from '../pocketbase';
 import { buildStatus, nextAlerts, overdue } from '../status';
 
 const med = (id: string, name: string, times: string[]): Medication => ({
@@ -18,6 +19,8 @@ const med = (id: string, name: string, times: string[]): Medication => ({
   archived: false,
   createdAt: '2026-11-01T00:00:00Z',
 });
+
+const { deleteVault, getShared, putVault, signIn } = pocketbase;
 
 describe('encryption', () => {
   it('round-trips text, including non-English names', () => {

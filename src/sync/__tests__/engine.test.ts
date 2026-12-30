@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const store = new Map<string, string>();
 const kv = new Map<string, string>();
 let settings: { fullyLocal: boolean; sync: { enabled: boolean; backup: boolean; share: boolean; shareAs: string; shareNames: boolean } };
+let meds = ['Panadol'];
+let clock = 0; // every export has its own time, as in the app
+let changed = () => {};
 const deleteVault = vi.fn();
 const putVault = vi.fn();
 
@@ -23,15 +26,25 @@ vi.mock('../../db/repo', () => ({
   saveSettings: (s: typeof settings) => void (settings = s),
   getMeds: () => [],
   getLogs: () => [],
-  subscribe: () => () => {},
+  exportAll: () => JSON.stringify({ exportedAt: new Date(clock++).toISOString(), data: meds }, null, 2),
+  subscribe: (l: () => void) => ((changed = l), () => {}),
 }));
 vi.mock('../../privacy', () => ({ assertCloudAllowed: () => {}, cloudAllowed: () => true }));
+vi.mock('expo-crypto', async () => {
+  const { createHash } = await import('node:crypto');
+  return {
+    CryptoDigestAlgorithm: { SHA256: 'sha256' },
+    digestStringAsync: async (alg: string, s: string) => createHash(alg).update(s).digest('hex'),
+  };
+});
 vi.mock('../pocketbase', () => ({
-  deleteVault: (...a: unknown[]) => deleteVault(...a),
-  putVault: (...a: unknown[]) => putVault(...a),
+  pocketbase: {
+    deleteVault: (...a: unknown[]) => deleteVault(...a),
+    putVault: (...a: unknown[]) => putVault(...a),
+  },
 }));
 
-const { disconnect, pushShare, stopSharing } = await import('../engine');
+const { backupError, backupStuck, disconnect, flushBackup, pushBackup, pushShare, startSync, stopSharing, turnOnBackup } = await import('../engine');
 
 const session = { server: 'https://pb.test', token: 't', userId: 'u1', email: 'a@b.c' };
 
@@ -103,5 +116,86 @@ describe('disconnect(false)', () => {
     expect(store.has('sync_session')).toBe(true);
     expect(store.get('sync_share_key')).toBe('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');
     expect(settings.sync.share).toBe(true);
+  });
+});
+
+describe('automatic backup', () => {
+  beforeEach(() => {
+    settings.sync = { ...settings.sync, backup: true, share: false };
+    kv.delete('share_id');
+    meds = ['Panadol'];
+    putVault.mockResolvedValue('backup1');
+  });
+
+  it('uploads the first time, then only after something changed', async () => {
+    await pushBackup();
+    await pushBackup();
+    expect(putVault).toHaveBeenCalledTimes(1);
+    meds = ['Panadol', 'Glucophage'];
+    await pushBackup();
+    expect(putVault).toHaveBeenCalledTimes(2);
+    expect(putVault.mock.calls[1][4]).toBe('backup1');
+    expect(putVault.mock.calls[1][3]).not.toContain('Glucophage');
+  });
+
+  it('uploads unchanged data when asked to back up now', async () => {
+    await pushBackup();
+    await pushBackup(true);
+    expect(putVault).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries again after a failure, and says what went wrong until then', async () => {
+    putVault.mockRejectedValueOnce(new Error('offline'));
+    await pushBackup();
+    expect(backupError()).toBe('offline');
+    expect(backupStuck()).toBe(true); // never backed up at all
+    await pushBackup();
+    expect(putVault).toHaveBeenCalledTimes(2);
+    expect(backupError()).toBeNull();
+    expect(backupStuck()).toBe(false);
+  });
+
+  it('only calls backups stuck after days of failing', async () => {
+    await pushBackup();
+    meds = [];
+    putVault.mockRejectedValue(new Error('offline'));
+    await pushBackup();
+    expect(backupStuck()).toBe(false);
+    expect(backupStuck(new Date(Date.now() + 4 * 86400_000))).toBe(true);
+  });
+
+  it('never makes two backups when two uploads start together', async () => {
+    await Promise.all([pushBackup(true), pushBackup(true)]);
+    expect(putVault.mock.calls.map((c) => c[4])).toEqual([null, 'backup1']);
+  });
+
+  it('stays off until turned on', async () => {
+    settings.sync.backup = false;
+    await pushBackup(true);
+    expect(putVault).not.toHaveBeenCalled();
+    await turnOnBackup();
+    expect(settings.sync.backup).toBe(true);
+    expect(putVault).toHaveBeenCalledTimes(1);
+  });
+
+  it('uploads a waiting change when you leave the app, and does nothing without one', async () => {
+    startSync();
+    await flushBackup();
+    expect(putVault).not.toHaveBeenCalled();
+    changed();
+    await flushBackup();
+    expect(putVault).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes a backup that was still uploading when you signed out and wiped', async () => {
+    let finish!: (id: string) => void;
+    putVault.mockReturnValue(new Promise<string>((r) => (finish = r)));
+    const pushing = pushBackup();
+    await vi.waitFor(() => expect(putVault).toHaveBeenCalled());
+    const out = disconnect(true);
+    finish('late');
+    await Promise.all([pushing, out]);
+    expect(deleteVault).toHaveBeenCalledWith(expect.any(Function), session, 'late');
+    expect(kv.has('sync_backup_hash')).toBe(false);
   });
 });

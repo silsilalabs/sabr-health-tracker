@@ -52,7 +52,7 @@ locks your backup's key.
 | When | Sent to | What is sent |
 | --- | --- | --- |
 | You sign in or create an account | The server | Your email and the sign-in code made from your password (the server stores a hash). Accounts made on your own server before 0.10 sent the password itself. |
-| **Keep an encrypted backup** is on, a couple of minutes after changes | The server | Your medicines, history and notes, encrypted with a random key. That key goes along locked with the code from your password, which never leaves the phone; your recovery key opens it too. Photos are not included. |
+| **Back up automatically** is on, when something changed: a couple of minutes later, when you leave the app, after you answer a dose outside the app, and in a check a few times a day | The server | Your medicines, history and notes, encrypted with a random key. That key goes along locked with the code from your password, which never leaves the phone; your recovery key opens it too. Photos are not included. |
 | **Let someone see my doses** is on, a few seconds after changes | Your server | Today's and yesterday's doses, whether each was taken, and the last 7 days' counts, encrypted with a key that exists only in the share code you hand out. Medicine names and doses are replaced with "Medicine A", "Medicine B" unless you turn on **Include medicine names**. |
 | You follow someone with their share code | Their server | A request for their encrypted status, a few times a day and when you open the app. No account is needed and nothing about you is sent. |
 
@@ -60,7 +60,8 @@ Server sign-in, encryption keys and the codes you follow are kept in the Android
 not in the app database or its exports. **Stop old codes working** deletes your shared
 record and makes a new key. Turning the server off signs you out, takes down your shared
 status, and can delete your backup from the server. All sync requests are made from
-[`src/sync/pocketbase.ts`](src/sync/pocketbase.ts).
+[`src/sync/pocketbase.ts`](src/sync/pocketbase.ts), and what a server is ever given is
+defined in [`src/sync/backend.ts`](src/sync/backend.ts).
 
 ## Watch tile (off by default)
 

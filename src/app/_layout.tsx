@@ -25,7 +25,7 @@ import { refreshSurfaces } from '../surfaces';
 import { black, dark, FONT, light, ThemeContext } from '../theme';
 import { refreshWidget } from '../widget/update';
 import * as repo from '../db/repo';
-import { startSync, syncNow } from '../sync/engine';
+import { flushBackup, startSync, syncNow } from '../sync/engine';
 import { AppLockGate } from '../components/AppLock';
 import { autoBackupIfDue, cleanSharedBackupCache } from '../backup/backup';
 
@@ -98,6 +98,8 @@ export default function RootLayout() {
         rescheduleAll().catch(() => {});
         syncNow().catch(() => {});
         autoBackupIfDue().catch(() => {});
+      } else if (s === 'background') {
+        void flushBackup();
       }
     });
     return () => {

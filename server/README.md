@@ -86,7 +86,7 @@ encrypted status.
    **My own server**.
 2. Enter the server address (for example `pb.example.com`), your email and a password.
 3. Turn on what you want:
-   - **Keep an encrypted backup**. On a new phone, sign in with the same email and
+   - **Back up automatically**. It uploads by itself when something changes. On a new phone, sign in with the same email and
      password to restore it. Also tap **Show recovery key** and save it somewhere safe:
      it opens the backup if you lose the password. Without either, nobody can open it.
    - **Let someone see my doses**, then **Get share code** and send it to them. They

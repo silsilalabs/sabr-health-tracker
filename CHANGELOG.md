@@ -6,6 +6,15 @@ every screen, light and dark, are in [docs/screenshots](docs/screenshots).
 <!-- Each "## x.y" heading becomes a release named vx.y.0. "commit:" pins the release to
      an older commit; without it the release points at the merge that added the heading. -->
 
+## 0.24
+
+Server backups now look after themselves.
+
+- After you sign in or create an account, Sabr asks once whether to back up automatically. Say yes and there is nothing left to do by hand. It is still off until you turn it on, and still encrypted on the phone first.
+- Backups upload a couple of minutes after a change, when you leave the app, and after you answer a dose from a notification or widget.
+- Nothing is uploaded when nothing changed. A failed upload is tried again by itself, and Settings tells you if backups haven't gone through for 3 days.
+- Fixed: signing out and deleting the server copies could leave one behind if a backup was uploading at that moment.
+
 ## 0.22
 
 The phone app has a full-width navigation bar and updated forms and settings. Home puts doses taken and doses taken on time above the schedule. Find longer-term trends under Insights.

@@ -1,3 +1,4 @@
+import { backupStuck } from '../../sync/engine';
 import { link } from '../rows';
 import type { SettingsGroup } from '../types';
 
@@ -37,8 +38,10 @@ export const backupGroup: SettingsGroup = {
           summary: (s) =>
             s.fullyLocal && s.sync.enabled
               ? 'Paused while Fully local is on'
+              : backupStuck()
+              ? 'Backups are not going through. Tap to see why.'
               : s.sync.enabled
-              ? [s.sync.backup ? 'Encrypted backup on' : null, s.sync.share ? 'Sharing with a caregiver' : null].filter(Boolean).join(' · ') ||
+              ? [s.sync.backup ? 'Automatic encrypted backup on' : null, s.sync.share ? 'Sharing with a caregiver' : null].filter(Boolean).join(' · ') ||
                 'Signed in'
               : 'Off. Nothing leaves this phone.',
         }),

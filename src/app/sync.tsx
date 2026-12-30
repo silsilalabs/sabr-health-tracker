@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Share, View } from 'react-native';
-import { popup } from '../components/Popup';
+import { confirm, popup } from '../components/Popup';
 import { PageScroll } from '../components/Screen';
 import { ToggleRow, useRowStyles } from '../components/ToggleRow';
 import { Button, Card, Chip, Field, Input, SectionTitle, Text } from '../components/ui';
@@ -10,7 +10,7 @@ import * as repo from '../db/repo';
 import { useDbVersion, useSettings } from '../hooks/useData';
 import { rescheduleAll } from '../notifications/reminders';
 import * as sync from '../sync/engine';
-import type { Session } from '../sync/pocketbase';
+import type { Session } from '../sync/backend';
 import { useTheme } from '../theme';
 
 const SERVER_GUIDE = 'https://github.com/silsilalabs/sabr-health-tracker/blob/main/server/README.md';
@@ -60,14 +60,28 @@ export default function SyncScreen() {
       setSession(s2);
       setPassword('');
       setPwUnlock(await sync.hasPasswordUnlock());
-      if (!create) {
-        const found = await sync.backupOnServer().catch(() => null);
-        if (found)
-          popup('Restore your backup?', `There's a backup from ${new Date(found).toLocaleString()}. Restoring replaces everything on this phone with it.`, [
-            { text: 'Not now', style: 'cancel' },
-            { text: 'Restore', style: 'destructive', onPress: () => run('restore', async () => (await sync.restoreBackup(null), void rescheduleAll().catch(() => {}))) },
-          ]);
+      const found = create ? null : await sync.backupOnServer().catch(() => null);
+      if (
+        found &&
+        (await confirm('Restore your backup?', `There's a backup from ${new Date(found).toLocaleString()}. Restoring replaces everything on this phone with it.`, 'Restore', {
+          destructive: true,
+          cancelText: 'Not now',
+        }))
+      ) {
+        setBusy('restore');
+        await sync.restoreBackup(null);
+        void rescheduleAll().catch(() => {});
       }
+      if (repo.getSettings().sync.backup) return void sync.pushBackup();
+      const on = await confirm(
+        'Back up automatically?',
+        'Sabr uploads an encrypted copy by itself when something changes, so there is nothing to remember. The server cannot read it.',
+        'Turn on',
+        { cancelText: 'Not now' },
+      );
+      if (!on) return;
+      setBusy('backup');
+      await sync.turnOnBackup();
     });
 
   const signOut = () =>
@@ -84,6 +98,7 @@ export default function SyncScreen() {
   const lastBackup = repo.getKv('last_backup');
   const lastShare = repo.getKv('last_share');
   const error = repo.getKv('sync_error');
+  const backupError = sync.backupError();
 
   return (
     <PageScroll contentContainerStyle={{ padding: 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -161,14 +176,18 @@ export default function SyncScreen() {
               <SectionTitle>Backup</SectionTitle>
               <Card>
                 <ToggleRow
-                  label="Keep an encrypted backup"
-                  hint={lastBackup ? `Last backed up ${new Date(lastBackup).toLocaleString()}` : 'Your medicines, history and notes. Photos stay on the phone.'}
+                  label="Back up automatically"
+                  hint={
+                    lastBackup
+                      ? `Uploads by itself when something changes. Last upload ${new Date(lastBackup).toLocaleString()}.`
+                      : 'Uploads an encrypted copy of your medicines, history and notes by itself when something changes. Photos stay on the phone.'
+                  }
                   value={s.backup}
-                  onChange={(v) => {
-                    save({ backup: v });
-                    if (v) void sync.pushBackup();
-                  }}
+                  onChange={(v) => (v ? run('backup', sync.turnOnBackup) : save({ backup: false }))}
                 />
+                {s.backup && backupError ? (
+                  <Text style={[st.hint, { color: c.bad, marginBottom: 8 }]}>The last backup did not go through: {backupError} Sabr will try again by itself.</Text>
+                ) : null}
                 {s.backup ? (
                   <>
                     <Text style={st.hint}>
@@ -188,7 +207,7 @@ export default function SyncScreen() {
                         small
                         onPress={async () => (key ? Share.share({ message: key }) : setKey(await sync.backupKey()))}
                       />
-                      <Button title={busy === 'backup' ? 'Backing up...' : 'Back up now'} kind="secondary" small onPress={() => run('backup', sync.pushBackup)} />
+                      <Button title={busy === 'backup' ? 'Backing up...' : 'Back up now'} kind="secondary" small onPress={() => run('backup', () => sync.pushBackup(true))} />
                     </View>
                   </>
                 ) : null}
